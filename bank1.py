@@ -1,5 +1,4 @@
 import datetime
-from bank import cash
 class Bank:
     account={}
     
@@ -22,31 +21,23 @@ class Bank:
             else:
                 
                 print('The Bank is closed now.')
-    def cla(self,other=cash):
-        if self.self.balance>=0:
+    def cla(self,other):
+        if self.balance>=0:
             other.balance+=self.balance
             self.balance=0
             self.is_active=False
             print('The account is closed successfully.')
-    def withdraw(self,other):
-        amount=float(input('Enter the amount you want to withdraw: '))
-        choice=input('how do you take your money? (c : cash/ce : cheque/t : transfer/e : Exit)').lower()
-        while True:
-            if choice=='c':
-                if amount<=self.balance:
+    def withdraw(self,other,amount,choice):
+        
+            
+        if choice=='ce':
+            if amount<=self.balance:
                     self.balance-=amount
                     print('The amount is withdrawn recorded successfully.')
-                else:
+            else:
                     print('Insufficient balance.')
-                break
-            elif choice=='ce':
-                if amount<=self.balance:
-                    self.balance-=amount
-                    print('The amount is withdrawn recorded successfully.')
-                else:
-                    print('Insufficient balance.')
-                break
-            elif choice=='t':
+                    
+        elif choice=='t':
                 if amount<=self.balance:    
 
                     n=input('Enter the name of the bank in which you want to transfer the money : ')
@@ -67,12 +58,13 @@ class Bank:
                                 print(f'The balance id{amount} is transfered to {n} successfully.')
                                 print(f'Balances : \n {self.name} : {self.balance}\n{other.name} : {other.balance}')
                                 print('Thank you for doing transcation.') 
-            elif choice=='e':
-                break            
+        elif choice=='e':
+            pass            
                
-            else:
-                print('Please enter a valid option.')
-                choice=input('how do you take your money? (c : cash/ce : cheque/t : transfer/e : Exit)').lower()
+        else:
+            print('Please enter a valid option.')
+            choice=input('how do you take your money? (c : cash/ce : cheque/t : transfer/e : Exit)').lower()
         
     def deposit(self):
         pass
+
