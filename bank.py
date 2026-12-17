@@ -26,7 +26,10 @@ while True:
                 print('Please enter the choice in between 1 to 4:')
         else:
             print('Invalid')
-        match c:
+            c=input('Enter your choice (1to 4): ')
+
+            running=False
+    match c:
             case 1:
                 count=int(input('Enter the number of accounts you want to add : '))
                 for i in range(count):
@@ -35,7 +38,7 @@ while True:
                     
                     accno=input('Enter your account number : ')
                     while True:
-                        if accno.isdigit() and len(accno)==10:
+                        if accno.isalnum() and len(accno)==10:
                             break
                         else:
                             print('Please enter a valid account number of 10 digits.')
@@ -48,9 +51,9 @@ while True:
                         else:
                             print('Please enter a valid initial balance.')
                             balance=float(input('Enter your initial balance : '))
-                    a.update({accno:Bank(name,balance,accno)})
+                    a.update({accno:Bank(name,balance,accno,True)})
                     
-                    a[-1].ca()
+                    a[accno].ca()
                 
 
             case 2 :
@@ -61,15 +64,17 @@ while True:
                         accno=input('Enter the account no. of the bank which you want to close : ')
                     else:
                         balance=a[accno].balance
-                        while True:
-                            accno2=input('Enter the account no. of the bank in which you want to transfer the balance : ')
-                            if not a.get(accno2):
-                                print('Account not found.')
-                            else:
-                                a[accno].cla(a[accno2])
-                                a.pop(accno)
-                                break
-                    break
+                        if input('how do you take your money? (c : cash/ce : cheque/t : transfer/e : Exit').lower()=='c':
+                            cash.balance+=balance
+                            balance=0
+                            a[accno].is_active=False
+                        else:
+
+                            accno2=input('Enter the acc. no of the bank in which you have ')
+                            a[accno].cla(a[accno2])
+                                
+                        break
+                    
                     
 
 
@@ -80,13 +85,39 @@ while True:
                         print('Account not found.')
                         accno=input('Enter the account no. of the bank in which you want to withdraw : ')
                     else:
+                        while True:
+                                                
+                            balance=a.get(accno).balance
+                            amount=float(input('Enter the amount you want to withdraw: '))
+                            if amount>balance:
+                                print('insufficient balance')
+                            else:
+                                break
+                        choice=input('how do you take your money? (c : cash/ ce : cheque/ t : transfer/ e : Exit)').lower()
+                        if choice=='c':
+                                cash.balance+=amount
+                                balance=balance-amount
+                        else:
+                            accno2=input('Write acc no. of a bank where you have to put money :')
+                            a[accno].withdraw(a[accno2],amount,choice)
+            case 4 :
+                accno=input('Enter the account no. of the bank in which you want to withdraw : ')
+                while True:
+                    if not a.get(accno):
+                        print('Account not found.')
+                        accno=input('Enter the account no. of the bank in which you want to withdraw : ')
+                    else:
                         break
                 
-                a[i].withdraw()
-            case 4 :
-                a[i].deposit()
-        choice=input('Do you want to continue? (y/n)').lower()
-        if choice=='n':
-                running=False
+                
+                        a[i].deposit()
+    c=input('Enter your choice to continue or not (y : yes /n: no) ') 
+    if c=='n':
+        break
+    if c=='y':
+        print('Choose a option:','1. Add a account','2. Remove the closed account',sep='\n')
+        print('3. Record the withdrawed amount','4. Record the deposited amount ',sep='\n')
+
+
         
 print('Thank you for using our services.')
