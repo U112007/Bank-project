@@ -65,8 +65,8 @@ while True:
                     else:
                         balance=a[accno].balance
                         if input('how do you take your money? (c : cash/ce : cheque/t : transfer/e : Exit').lower()=='c':
-                            cash.balance+=balance
-                            balance=0
+                            cash.balance+=a[accno].balance
+                            a[accno].balance=0
                             a[accno].is_active=False
                         else:
 
@@ -96,7 +96,7 @@ while True:
                         choice=input('how do you take your money? (c : cash/ ce : cheque/ t : transfer/ e : Exit)').lower()
                         if choice=='c':
                                 cash.balance+=amount
-                                balance=balance-amount
+                                a[accno]=a[accno]-amount
                         else:
                             accno2=input('Write acc no. of a bank where you have to put money :')
                             a[accno].withdraw(a[accno2],amount,choice)
