@@ -71,7 +71,13 @@ while True:
                         else:
 
                             accno2=input('Enter the acc. no of the bank in which you have ')
-                            a[accno].cla(a[accno2])
+                            while True:
+                              if not a[accno2] :
+                                  print('Invalid Input')
+                                  accno=input('Enter the account no. of the bank in which you want to withdraw : ')
+                              else:
+                                  a[accno].cla(a[accno2])
+                                  break
                                 
                         break
                     
