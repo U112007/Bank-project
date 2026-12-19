@@ -21,12 +21,43 @@ class Bank:
             else:
                 
                 print('The Bank is closed now.')
-    def cla(self,other):
-        if self.balance>=0:
-            other.balance+=self.balance
-            self.balance=0
-            self.is_active=False
-            print(f'The account in {self.name}bank is recorded succesfully.')
+    def cla(self,other,choice):
+       
+                   
+               if choice=='ce':
+                   
+                           other.balance+=self.balance
+                           self.balance=0
+                           print('The amount is withdrawn recorded successfully.')
+                   
+                           
+               elif choice=='t':
+                          
+       
+                           n=input('Enter the name of the bank in which you want to transfer the money : ')
+                           while True:
+                               if not Bank.account.get(n):
+                                   print('Account not found.')
+                                   n=input('Enter the name of the bank in which you want to transfer the money : ')
+                               
+                                   
+                                   if n == self.name:
+                                       print('You cannot transfer money to your own account.')
+                                       n=input('Enter the name of the bank in which you want to transfer the money : ')
+                                   else:
+       
+                                       other=Bank.account.get(n) 
+                                       other.balance+=self.balance
+                                       self.balance=0
+                                       
+                                       print(f'Balances : \n {self.name} : {self.balance}\n{other.name} : {other.balance}')
+                                       print('Thank you for doing transcation.') 
+               elif choice=='e':
+                   pass            
+                      
+               else:
+                   print('Please enter a valid option.')
+                   choice=input('how do you take your money? (c : cash/ce : cheque/t : transfer/e : Exit)').lower()
     def withdraw(self,other,amount,choice):
         
             
@@ -67,14 +98,13 @@ class Bank:
         
     def deposit(self,amount,choice):
           if choice=='ce':
-                     if amount<=self.balance:
-                             self.balance-=amount
-                             print('The amount is withdrawn recorded successfully.')
-                     else:
-                             print('Insufficient balance.')
+                     
+            self.balance+=amount
+            print('The amount is deposited recorded successfully.')
+                   
                              
           elif choice=='t':
-                    if amount<=self.balance:    
+                       
          
                              n=input('Enter the name of the bank in which you want to transfer the money : ')
                              while True:
@@ -89,8 +119,8 @@ class Bank:
                                      else:
          
                                          other=Bank.account.get(n) 
-                                         self.balance-=amount
-                                         other.balance+=amount
+                                         self.balance+=amount
+                                         other.balance-=amount
                                          print(f'The balance id{amount} is transfered to {n} successfully.')
                                          print(f'Balances : \n {self.name} : {self.balance}\n{other.name} : {other.balance}')
                                          print('Thank you for doing transcation.') 
