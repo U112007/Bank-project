@@ -10,7 +10,7 @@ print('     Bank manger     ')
 print('*********************')
 
 print('Choose a option:','1. Add a account','2. Remove the closed account',sep='\n')
-print('3. Record the withdrawed amount','4. Record the deposited amount ',sep='\n')
+print('3. Record the withdrawed amount','4. Record the deposited amount ','5. Exit',sep='\n')
 a={}
 cash=Bank('cash',0,0,True)
 i=0
@@ -69,20 +69,15 @@ while True:
                         accno=input('Enter the account no. of the bank which you want to close : ')
                     else:
                         balance=a[accno].balance
-                        if input('how do you take your money? (c : cash/ce : cheque/t : transfer/e : Exit').lower()=='c':
-                            cash.balance+=a[accno].balance
-                            a[accno].balance=0
+                        c=input('how do you take your money? (c : cash/ce : cheque/t : transfer/e : Exit').lower()
+                        if c =='c':
+                            cash.balance+=balance
+                            balance=0
                             a[accno].is_active=False
                         else:
 
-                            accno2=input('Enter the acc. no of the bank in which you have to put your money  ')
-                            while True:
-                                if a.get(accno2) and a[accno2].is_active:
-                                    a[accno].cla(a[accno2])
-                                    break
-                                else:
-                                     accno2=input('Enter the acc. no of the bank in which you have ')
-                                    
+                            accno2=input('Enter the acc. no of the bank in which you have ')
+                            a[accno].cla(a[accno2])
                                 
                         break
                     
@@ -110,13 +105,7 @@ while True:
                                 balance=balance-amount
                         else:
                             accno2=input('Write acc no. of a bank where you have to put money :')
-                            while True:
-                                if a.get(accno2) and a[accno2].is_active:
-                                    a[accno].withdraw(a[accno2],amount,choice)
-                                    break
-                                else:
-                                     accno2=input('Enter the acc. no of the bank in which you have ')
-                           
+                            a[accno].withdraw(a[accno2],amount,choice)
             case 4 :
                 accno=input('Enter the account no. of the bank in which you want to withdraw : ')
                 while True:
@@ -130,22 +119,16 @@ while True:
                         choice=input('how do you take your money? (c : cash/ ce : cheque/ t : transfer/ e : Exit)').lower()
                         if choice=='c':
                             cash.balance+=amount
-                            a[accno].balance=a[accno].balance-amount
+                            balance=balance-amount
                         else:
                             accno2=input('Write acc no. of a bank where you have to put money :')
-                            while True:
-                                if a.get(accno2) and a[accno2].is_active:
-                                    a[accno].deposit(a[accno2],amount,choice)
-                                    break
-                                else:
-                                     accno2=input('Enter the acc. no of the bank in which you have ')
                             
                 
                 
-                        
-             case 5 :
-                 pass
-                    
+                            a[accno].deposit(a[accno2],amount,choice)
+            case 5 :
+                pass
+                
     c=input('Enter your choice to continue or not (y : yes /n: no) ')
     if c=='n':
         break
