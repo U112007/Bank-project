@@ -16,7 +16,7 @@ A simple command-line bank account manager written in Python. It lets you manage
 |------|--------------|
 | bank.py | Main menu and program loop |
 | bank1.py | Bank class with the account logic |
-| gui3.py | Graphical interface |
+| gui3.py | Graphical interface(not connected to Bank Project yet) |
 | Bank-Project-Diagram.svg | Project flow diagram |
 
 ## How it works
@@ -46,7 +46,7 @@ A simple command-line bank account manager written in Python. It lets you manage
 ## Status
 
 Pre-release (v0.1). Some bugs may still exist.
-
+-- Basics GUI window (in progress)
 ## Author
 
 Utkarsh Banaitkar
