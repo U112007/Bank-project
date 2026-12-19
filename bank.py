@@ -93,7 +93,7 @@ while True:
                     else:
                         while True:
                                                 
-                            balance=a.get(accno).balance
+                            balance=a[accno].balance
                             amount=float(input('Enter the amount you want to withdraw: '))
                             if amount>balance:
                                 print('insufficient balance')
