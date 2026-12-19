@@ -125,11 +125,9 @@ while True:
                 
                 
                             a[accno].deposit(a[accno2],amount,choice)
-<<<<<<< HEAD
-=======
-                case 5 :
-                
->>>>>>> 190fce1 (EXIT AND FIRST CHOICE 1)
+             case 5 :
+                 pass
+                    
     c=input('Enter your choice to continue or not (y : yes /n: no) ')
     if c=='n':
         break
