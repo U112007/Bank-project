@@ -13,22 +13,27 @@ print('Choose a option:','1. Add a account','2. Remove the closed account',sep='
 print('3. Record the withdrawed amount','4. Record the deposited amount ',sep='\n')
 a={}
 cash=Bank('cash',0,0,True)
+i=0
 a.update({0:cash})
 while True:
-    while running :
-        
-        c=input('Enter your choice (1to 4): ')
-        if c.isdigit():
-            c=int(c)
-            if c>0 and c<5:
-                break
-            else : 
-                print('Please enter the choice in between 1 to 4:')
-        else:
-            print('Invalid')
+    if i>=1:
+        while running :
+            
             c=input('Enter your choice (1to 4): ')
+            if c.isdigit():
+                c=int(c)
+                if c>0 and c<6:
+                    break
+                else : 
+                    print('Please enter the choice in between 1 to 4:')
+            else:
+                print('Invalid')
+                c=input('Enter your choice (1to 4): ')
 
-            running=False
+                running=False
+    else:
+        c=1
+        i+=1
     match c:
             case 1:
                 count=int(input('Enter the number of accounts you want to add : '))
@@ -120,6 +125,11 @@ while True:
                 
                 
                             a[accno].deposit(a[accno2],amount,choice)
+<<<<<<< HEAD
+=======
+                case 5 :
+                
+>>>>>>> 190fce1 (EXIT AND FIRST CHOICE 1)
     c=input('Enter your choice to continue or not (y : yes /n: no) ')
     if c=='n':
         break
