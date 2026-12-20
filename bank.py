@@ -2,7 +2,7 @@
 from bank1 import * 
 
 
-running= True 
+
 c=1
 print('*********************')
 print('     Welcome to       ')
@@ -17,49 +17,56 @@ i=0
 a.update({0:cash})
 while True:
     if i>=1:
-        while running :
+       
             
-            c=input('Enter your choice (1to 4): ')
+        c=input('Enter your choice (1to 5): ')
+        while True:
             if c.isdigit():
                 c=int(c)
                 if c>0 and c<6:
                     break
                 else : 
-                    print('Please enter the choice in between 1 to 4:')
+                    print('Please enter the choice in between 1 to 5 :')
             else:
                 print('Invalid')
-                c=input('Enter your choice (1to 4): ')
+                c=input('Enter your choice (1to 5): ')
 
-                running=False
+                
     else:
         c=1
         i+=1
     match c:
             case 1:
                 count=int(input('Enter the number of accounts you want to add : '))
-                for i in range(count):
-                
-                    name=input('Enter your Bank Name without word bank : ')
-                    
-                    accno=input('Enter your account number : ')
-                    while True:
-                        if accno.isalnum() and len(accno)==10:
-                            break
-                        else:
-                            print('Please enter a valid account number of 10 digits.')
-                            accno=input('Enter your account number : ')
+                while True:
+                    if count.isdigit() and count>0:
+                        for x in range(count):
                         
-                    balance=float(input('Enter your initial balance : '))
-                    while True:
-                        if balance>=0:
-                            break
-                        else:
-                            print('Please enter a valid initial balance.')
+                            name=input('Enter your Bank Name without word bank : ')
+                            
+                            accno=input('Enter your account number : ')
+                            while True:
+                                if accno.isalnum() and len(accno)==10 and not a.get(accno):
+                                    break
+                                else:
+                                    print('Please enter a valid account number of 10 digits.')
+                                    accno=input('Enter your account number : ')
+                                
                             balance=float(input('Enter your initial balance : '))
-                    a.update({accno:Bank(name,balance,accno,True)})
-                    
-                    a[accno].ca()
-                
+                            while True:
+                                if balance>=0:
+                                    break
+                                else:
+                                    print('Please enter a valid initial balance.')
+                                    balance=float(input('Enter your initial balance : '))
+                            a.update({accno:Bank(name,balance,accno,True)})
+                            
+                            a[accno].ca()
+                            break
+                    else:
+                        print("Invalid Input")
+                        count=int(input('Enter the number of accounts you want to add : '))
+                        
 
             case 2 :
                 accno=input('Enter the account no. of the bank which you want to close : ')
