@@ -49,7 +49,7 @@ Pre-release (v0.1). Some bugs may still exist.
 -- Basics GUI window (in progress)
 ## Author
 
-##Utkarsh Banaitkar
+Utkarsh Banaitkar
 
 
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/U112007/Bank-project)
