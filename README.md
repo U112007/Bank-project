@@ -69,7 +69,7 @@ This is a learning project, not for real money.
  
 ## Status
  
-Pre-release (v0.1).
+Pre-release (V0.2).
  
 ## Author
  
