@@ -1,55 +1,83 @@
 # Bank Project
-
-A simple command-line bank account manager written in Python. It lets you manage accounts, record withdrawals and deposits, and transfer money between banks.
-
+ 
+A bank account manager written in Python, with a text menu, a window (GUI) and a SQLite database.
+ 
 ## Features
-
-- Add a new account
-- Close an account (balance moves to cash)
-- Withdraw money in cash or by transfer to another bank
-- Record deposits
-- Check whether the bank is open (10 AM to 5 PM)
-
+ 
+- Add accounts with a 10-digit account number
+- Withdraw and deposit by cash, cheque or transfer
+- Close an account (balance goes to cash or another account)
+- Accounts and balances are saved in a local database
+- Shows whether the bank is open (10:00 to 17:59)
+ 
+## Requirements
+ 
+- Python 3.10 or newer (the menu uses `match`)
+- `tkinter`, needed only for the window
+ 
+No packages to install with `pip`.
+ 
+## How to run
+ 
+```bash
+git clone https://github.com/U112007/Bank-project.git
+cd Bank-project
+python3 bank.py          # text menu
+python3 bank.py --gui    # window (same as: python3 gui3.py)
+```
+ 
 ## Project structure
-
+ 
 | File | What it does |
 |------|--------------|
-| bank.py | Main menu and program loop |
-| bank1.py | Bank class with the account logic |
-| gui3.py | Graphical interface(not connected to Bank Project yet) |
-| Bank-Project-Diagram.svg | Project flow diagram |
-
+| `bank.py` | Text menu and program loop |
+| `bank1.py` | `Bank` class with the account logic |
+| `Database.py` | Saves and loads accounts (SQLite) |
+| `gui3.py` | Window interface (tkinter) |
+| `Bank-Project-Diagram.svg` | Flow diagram of the text menu |
+ 
 ## How it works
-
-![Bank project diagram](22874.svg)
-
-## How to run
-
-1. Install Python 3.
-2. Download or clone this project:
-
-        git clone https://github.com/U112007/Bank-project.git
-        cd Bank-project
-
-3. Run the program:
-
-        python3 bank.py
-
+ 
+`bank.py` or `gui3.py` takes your input, `Bank` objects change the balances, and `Database.py` writes them to `bank.db`.
+ 
+![Bank project diagram](Bank-Project-Diagram.svg)
+ 
 ## Menu options
-
-1. Add an account
-2. Remove a closed account
-3. Record a withdrawn amount
-4. Record a deposited amount
-5. Exit
-
+ 
+| Option | Action |
+|--------|--------|
+| 1 | Add accounts |
+| 2 | Close an account |
+| 3 | Withdraw |
+| 4 | Deposit |
+| 5 | Exit |
+ 
+On a prompt for an existing account number, press Enter on an empty line to go back.
+ 
+## Data
+ 
+`bank.db` is created on first run. It holds your account data, so keep it out of Git by adding `bank.db` to `.gitignore`. Delete the file to start again.
+ 
+## Known limitations
+ 
+- Do not run the menu and the window at the same time; one can overwrite the other's changes.
+- There is no login or password.
+- Balances are stored as decimal (floating point) numbers, so tiny rounding errors are possible.
+- No transaction history.
+ 
+This is a learning project, not for real money.
+ 
 ## Status
-
-Pre-release (v0.1). Some bugs may still exist.
--- Basics GUI window (in progress)
+ 
+Pre-release (v0.1).
+ 
 ## Author
-
+ 
 Utkarsh Banaitkar
-
-
+ 
+## License
+ 
+[MIT](LICENSE)
+ 
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/U112007/Bank-project)
+ 
