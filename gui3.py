@@ -136,7 +136,7 @@ class App(tk.Tk):
 
         self.pages={}
         self.buttons={}
-        for name,build in (('Add account',self.page_add),('Accounts',self.page_accounts),
+        for name,build in (('Dashboard',self.page_dashboard),('Add account',self.page_add),('Accounts',self.page_accounts),
                            ('Withdraw / Deposit',self.page_money),('Close account',self.page_close)):
             self.pages[name]=build()
             self.buttons[name]=ttk.Button(side,text=name,style='Side.TButton',width=20,
@@ -145,7 +145,7 @@ class App(tk.Tk):
         ttk.Button(side,text='Log out',style='Side.TButton',command=self.show_login).pack(side='bottom',fill='x')
 
         self.refresh()
-        self.open_page('Add account')
+        self.open_page('Dashboard')
 
     def open_page(self,name):
         for other,page in self.pages.items():
@@ -163,6 +163,23 @@ class App(tk.Tk):
         card=self.card(page,title,hint)
         card.pack(anchor='n',pady=20)
         return page,card
+
+    def page_dashboard(self):
+        page=ttk.Frame(self.body)
+        ttk.Label(page,text='Dashboard',style='Title.TLabel').grid(row=0,column=0,columnspan=3,sticky='w',pady=(0,16))
+        self.stats={}
+        for col,title in enumerate(('Open accounts','Total balance','Closed accounts')):
+            card=ttk.Frame(page,style='Card.TFrame',padding=18)
+            card.grid(row=1,column=col,sticky='nsew',padx=(0,12))
+            ttk.Label(card,text=title,style='Hint.TLabel').pack(anchor='w')
+            self.stats[title]=ttk.Label(card,style='CardTitle.TLabel')
+            self.stats[title].pack(anchor='w',pady=(6,0))
+            page.columnconfigure(col,weight=1,uniform='stats')
+        ttk.Label(page,text='Quick actions').grid(row=2,column=0,columnspan=3,sticky='w',pady=(28,8))
+        for col,name in enumerate(('Add account','Withdraw / Deposit','Accounts')):
+            ttk.Button(page,text=name,style='Primary.TButton',
+                       command=lambda n=name:self.open_page(n)).grid(row=3,column=col,sticky='ew',padx=(0,12))
+        return page
 
     def page_add(self):
         page,card=self.form_page('Add account','Create a new bank account.')
@@ -222,7 +239,120 @@ class App(tk.Tk):
                 if b.is_active:
                     count+=1
                     money+=b.balance
+        self.stats['Open accounts'].configure(text=str(count))
+        self.stats['Total balance'].configure(text=f'{money:.2f}')
+        closed=sum(1 for key,b in self.a.items() if key!=0 and not b.is_active)
+        self.stats['Closed accounts'].configure(text=str(closed))
         self.total.configure(text=f'Open accounts: {count}     Total balance: {money:.2f}')
+
+    def pick(self,event):
+        selected=self.table.selection()
+        if selected:
+            for entry in (self.accno,self.close_accno):
+                entry.delete(0,'end')
+                entry.insert(0,selected[0])
+
+    def done(self,message):
+        Bank.save_all(self.a)
+        self.refresh()
+        messagebox.showinfo('Done',message)
+
+    def error(self,message):
+        messagebox.showerror('Error',message)
+
+    def get_account(self,entry):
+        account=self.a.get(entry.get().strip())
+        if account and account.is_active:
+            return account
+        self.error('Account not found.')
+
+    def get_other(self,entry,account):
+        other=self.get_account(entry)
+        if other is account:
+            self.error('You cannot use the same account.')
+            return None
+        return other
+
+    def get_amount(self,entry):
+        try:
+            value=float(entry.get())
+            if 0<=value<float('inf'):
+                return round(value,2)
+        except ValueError:
+            pass
+        self.error('Please enter a valid amount.')
+
+    # ---------- menu actions ----------
+    def add(self):
+        name=self.new_name.get().strip()
+        accno=self.new_accno.get().strip()
+        if not name:
+            return self.error('Please enter the bank name.')
+        if not (accno.isdecimal() and len(accno)==10 and accno not in self.a):
+            return self.error('Please enter a new account number of 10 digits.')
+        balance=self.get_amount(self.new_balance)
+        if balance is None:
+            return
+        self.a[accno]=Bank(name,balance,accno,True)
+        for entry in (self.new_name,self.new_accno,self.new_balance):
+            entry.delete(0,'end')
+        self.done('Your account is added successfully.')
+
+    def withdraw(self):
+        self.transaction(deposit=False)
+
+    def deposit(self):
+        self.transaction(deposit=True)
+
+    def transaction(self,deposit):
+        account=self.get_account(self.accno)
+        if not account:
+            return
+        amount=self.get_amount(self.amount)
+        if amount is None:
+            return
+        choice=METHODS[self.method.get()]
+        other=None
+        if choice=='t':
+            other=self.get_other(self.other,account)
+            if not other:
+                return
+        source=other if deposit else account        # where the money leaves
+        if source and (not deposit or choice=='t') and amount>source.balance:
+            return self.error('Insufficient balance.')
+        if choice=='c':
+            self.cash.balance+=amount               # same as bank.py
+            account.balance+=amount if deposit else -amount
+        elif deposit:
+            account.deposit(other,amount,choice)
+        else:
+            account.withdraw(other,amount,choice)
+        self.amount.delete(0,'end')
+        self.done('Deposit recorded.' if deposit else 'Withdrawal recorded.')
+
+    def close_account(self):
+        account=self.get_account(self.close_accno)
+        if not account:
+            return
+        choice=METHODS[self.close_method.get()]
+        other=None
+        if choice!='c':
+            other=self.get_other(self.close_other,account)
+            if not other:
+                return
+        if not messagebox.askyesno('Close account',f'Close the account in {account.name}?'):
+            return
+        if choice=='c':
+            self.cash.balance+=account.balance
+            account.balance=0
+        else:
+            account.cla(other,choice)
+        account.is_active=False
+        self.done('Account closed.')
+
+if __name__=='__main__':
+    App().mainloop()
+ure(text=f'Open accounts: {count}     Total balance: {money:.2f}')
 
     def pick(self,event):
         selected=self.table.selection()
