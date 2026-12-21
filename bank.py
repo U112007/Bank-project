@@ -11,10 +11,9 @@ print('*********************')
 
 print('Choose a option:','1. Add a account','2. Remove the closed account',sep='\n')
 print('3. Record the withdrawed amount','4. Record the deposited amount ','5. Exit',sep='\n')
-a={}
-cash=Bank('cash',0,0,True)
-i=0
-a.update({0:cash})
+a=Bank.load_all()
+cash=a.setdefault(0,Bank('cash',0,0,True))
+i=0 if len(a)==1 else 1      # ask to add accounts first only when none are saved
 
 def get_amount(msg):
     while True:
@@ -84,6 +83,7 @@ while True:
 
                             balance=get_amount('Enter your initial balance : ')
                             a.update({accno:Bank(name,balance,accno,True)})
+                            Bank.save_all(a)
 
                             a[accno].ca()
                         break
@@ -178,6 +178,7 @@ while True:
             case 5 :
                 break
 
+    Bank.save_all(a)
     c=input('Enter your choice to continue or not (y : yes /n: no) ').lower()
     while c not in ('y','n'):
         c=input('Please enter y or n : ').lower()
