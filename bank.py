@@ -1,5 +1,11 @@
 
+import sys
 from bank1 import *
+
+if '--gui' in sys.argv:          # python3 bank.py --gui opens the window
+    from gui3 import App
+    App().mainloop()
+    sys.exit()
 
 
 
