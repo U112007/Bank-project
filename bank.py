@@ -26,7 +26,7 @@ def get_amount(msg):
         try:
             value=float(input(msg))
             if 0<=value<float('inf'):
-                return value
+                return round(value,2)
         except ValueError:
             pass
         print('Please enter a valid amount.')
@@ -55,7 +55,7 @@ while True:
 
         c=input('Enter your choice (1to 5): ')
         while True:
-            if c.isdigit():
+            if c.isdecimal():
                 c=int(c)
                 if c>0 and c<6:
                     break
