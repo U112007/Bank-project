@@ -367,6 +367,157 @@ class App(tk.Tk):
 
 if __name__=='__main__':
     App().mainloop()
+(page,text='Click an account to fill in its number on the other pages.',
+                  foreground=GREY).pack(anchor='w',pady=(8,0))
+        return page
+
+    def page_money(self):
+        page,card=self.form_page('Withdraw / Deposit','Move money in or out of an account.')
+        self.accno=self.field(card,1,'Account number')
+        self.amount=self.field(card,2,'Amount')
+        self.method=self.choice(card,3,'Method')
+        self.other=self.field(card,4,'Other account (transfer only)')
+        row=ttk.Frame(card,style='Card.TFrame')
+        row.grid(row=20,column=0,sticky='w')
+        self.button(row,0,'Withdraw',self.withdraw)
+        ttk.Label(row,text='  ',style='Card.TLabel').grid(row=0,column=1)
+        self.button(row,0,'Deposit',self.deposit,column=2)
+        return page
+
+    def page_close(self):
+        page,card=self.form_page('Close account','The balance is moved out before closing.')
+        self.close_accno=self.field(card,1,'Account number')
+        self.close_method=self.choice(card,2,'Take money by')
+        self.close_other=self.field(card,3,'Other account (cheque or transfer)')
+        self.button(card,20,'Close account',self.close_account,sticky='ew')
+        return page
+
+    # ---------- data helpers ----------
+    def refresh(self):
+        self.table.delete(*self.table.get_children())
+        count,money=0,0
+        for key,b in self.a.items():
+            if key!=0:
+                state='Open' if b.is_active else 'Closed'
+                tags=() if b.is_active else ('closed',)
+                self.table.insert('','end',iid=key,values=(key,b.name,f'{b.balance:.2f}',state),tags=tags)
+                if b.is_active:
+                    count+=1
+                    money+=b.balance
+        self.stats['Open accounts'].configure(text=str(count))
+        self.stats['Total balance'].configure(text=f'{money:.2f}')
+        closed=sum(1 for key,b in self.a.items() if key!=0 and not b.is_active)
+        self.stats['Closed accounts'].configure(text=str(closed))
+        self.total.configure(text=f'Open accounts: {count}     Total balance: {money:.2f}')
+
+    def pick(self,event):
+        selected=self.table.selection()
+        if selected:
+            for entry in (self.accno,self.close_accno):
+                entry.delete(0,'end')
+                entry.insert(0,selected[0])
+
+    def done(self,message):
+        Bank.save_all(self.a)
+        self.refresh()
+        messagebox.showinfo('Done',message)
+
+    def error(self,message):
+        messagebox.showerror('Error',message)
+
+    def get_account(self,entry):
+        account=self.a.get(entry.get().strip())
+        if account and account.is_active:
+            return account
+        self.error('Account not found.')
+
+    def get_other(self,entry,account):
+        other=self.get_account(entry)
+        if other is account:
+            self.error('You cannot use the same account.')
+            return None
+        return other
+
+    def get_amount(self,entry):
+        try:
+            value=float(entry.get())
+            if 0<=value<float('inf'):
+                return round(value,2)
+        except ValueError:
+            pass
+        self.error('Please enter a valid amount.')
+
+    # ---------- menu actions ----------
+    def add(self):
+        name=self.new_name.get().strip()
+        accno=self.new_accno.get().strip()
+        if not name:
+            return self.error('Please enter the bank name.')
+        if not (accno.isdecimal() and len(accno)==10 and accno not in self.a):
+            return self.error('Please enter a new account number of 10 digits.')
+        balance=self.get_amount(self.new_balance)
+        if balance is None:
+            return
+        self.a[accno]=Bank(name,balance,accno,True)
+        for entry in (self.new_name,self.new_accno,self.new_balance):
+            entry.delete(0,'end')
+        self.lock_pages()                           # other pages open up now
+        self.done('Your account is added successfully.')
+
+    def withdraw(self):
+        self.transaction(deposit=False)
+
+    def deposit(self):
+        self.transaction(deposit=True)
+
+    def transaction(self,deposit):
+        account=self.get_account(self.accno)
+        if not account:
+            return
+        amount=self.get_amount(self.amount)
+        if amount is None:
+            return
+        choice=METHODS[self.method.get()]
+        other=None
+        if choice=='t':
+            other=self.get_other(self.other,account)
+            if not other:
+                return
+        source=other if deposit else account        # where the money leaves
+        if source and (not deposit or choice=='t') and amount>source.balance:
+            return self.error('Insufficient balance.')
+        if choice=='c':
+            self.cash.balance+=amount               # same as bank.py
+            account.balance+=amount if deposit else -amount
+        elif deposit:
+            account.deposit(other,amount,choice)
+        else:
+            account.withdraw(other,amount,choice)
+        self.amount.delete(0,'end')
+        self.done('Deposit recorded.' if deposit else 'Withdrawal recorded.')
+
+    def close_account(self):
+        account=self.get_account(self.close_accno)
+        if not account:
+            return
+        choice=METHODS[self.close_method.get()]
+        other=None
+        if choice!='c':
+            other=self.get_other(self.close_other,account)
+            if not other:
+                return
+        if not messagebox.askyesno('Close account',f'Close the account in {account.name}?'):
+            return
+        if choice=='c':
+            self.cash.balance+=account.balance
+            account.balance=0
+        else:
+            account.cla(other,choice)
+        account.is_active=False
+        self.done('Account closed.')
+
+if __name__=='__main__':
+    App().mainloop()
 el(row,text='  ',style='Card.TLabel').grid(row=0,column=1)
         self.button(row,0,'Deposit',self.deposit,column=2)
         return page
