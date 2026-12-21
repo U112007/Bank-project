@@ -7,6 +7,33 @@ if '--gui' in sys.argv:          # python3 bank.py --gui opens the window
     App().mainloop()
     sys.exit()
 
+from getpass import getpass                      # hides the password while typing
+from Database import has_user,create_user,check_login
+
+def login():
+    if not has_user():
+        print('Create your login (first time only).')
+        username=input('Username : ').strip()
+        while not username:
+            username=input('Username : ').strip()
+        while True:
+            password=getpass('Password (at least 6 characters) : ')
+            if len(password)<6:
+                print('The password is too short.')
+            elif password!=getpass('Confirm password : '):
+                print('The passwords do not match.')
+            else:
+                create_user(username,password)
+                return
+    for attempt in range(3):
+        username=input('Username : ').strip()
+        if check_login(username,getpass('Password : ')):
+            return
+        print('Wrong username or password.')
+    sys.exit('Too many wrong attempts.')
+
+login()
+
 
 
 c=1
