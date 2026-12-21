@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import sqlite3
 
@@ -23,3 +25,31 @@ def save_rows(rows):
     with con:    # all rows are saved together, or none of them
         con.executemany('INSERT OR REPLACE INTO accounts(accno,name,balance,is_active) VALUES(?,?,?,?)',rows)
     con.close()
+
+# ---------- login ----------
+def users_table():
+    con=connect()
+    con.execute('CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, salt BLOB NOT NULL, password BLOB NOT NULL)')
+    return con
+
+def hash_password(password,salt):
+    return hashlib.pbkdf2_hmac('sha256',password.encode(),salt,200000)
+
+def has_user():
+    con=users_table()
+    row=con.execute('SELECT 1 FROM users').fetchone()
+    con.close()
+    return row is not None
+
+def create_user(username,password):
+    salt=os.urandom(16)
+    con=users_table()
+    with con:    # the password itself is never stored, only its hash
+        con.execute('INSERT INTO users VALUES(?,?,?)',(username,salt,hash_password(password,salt)))
+    con.close()
+
+def check_login(username,password):
+    con=users_table()
+    row=con.execute('SELECT salt,password FROM users WHERE username=?',(username,)).fetchone()
+    con.close()
+    return row is not None and hmac.compare_digest(row[1],hash_password(password,row[0]))
