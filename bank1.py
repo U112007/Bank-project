@@ -23,12 +23,16 @@ class Bank:
 
 
 
+    @staticmethod
+    def is_open_now():
+        return 10<=datetime.datetime.now().hour<=17
+
     def ca(self):
         print('Your account is added successfully.')
 
         c=input('Do you want to check the bank is open or closed? (y/n)').lower()
         if c=='y':
-            if 10<=datetime.datetime.now().hour<=17:
+            if Bank.is_open_now():
 
                 print('The bank is on now.')
             else:
