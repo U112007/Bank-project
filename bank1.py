@@ -1,4 +1,5 @@
 import datetime
+from Database import load_rows,save_rows
 class Bank:
     account={}
 
@@ -7,6 +8,18 @@ class Bank:
         self.balance=balance
         self.accno=accno
         self.is_active=is_active
+
+    @classmethod
+    def load_all(cls):
+        accounts={}
+        for accno,name,balance,is_active in load_rows():
+            key=0 if accno=='0' else accno      # 0 is the cash account
+            accounts[key]=cls(name,balance,key,bool(is_active))
+        return accounts
+
+    @staticmethod
+    def save_all(accounts):
+        save_rows([(str(key),b.name,b.balance,int(b.is_active)) for key,b in accounts.items()])
 
 
 
