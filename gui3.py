@@ -108,7 +108,7 @@ class App(tk.Tk):
         try:
             value=float(entry.get())
             if 0<=value<float('inf'):
-                return value
+                return round(value,2)
         except ValueError:
             pass
         self.error('Please enter a valid amount.')
