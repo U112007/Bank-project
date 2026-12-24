@@ -53,3 +53,19 @@ def check_login(username,password):
     row=con.execute('SELECT salt,password FROM users WHERE username=?',(username,)).fetchone()
     con.close()
     return row is not None and hmac.compare_digest(row[1],hash_password(password,row[0]))
+def settings_table():
+    con=connect()
+    con.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+    return con
+
+def get_setting(key,default):
+    con=settings_table()
+    row=con.execute('SELECT value FROM settings WHERE key=?',(key,)).fetchone()
+    con.close()
+    return row[0] if row else default
+
+def set_setting(key,value):
+    con=settings_table()
+    with con:
+        con.execute('INSERT OR REPLACE INTO settings VALUES(?,?)',(key,value))
+    con.close()
