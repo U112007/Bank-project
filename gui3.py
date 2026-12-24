@@ -1,17 +1,21 @@
+import os
+import random
 import tkinter as tk
 from tkinter import ttk, messagebox
 from bank1 import Bank
-from Database import has_user, create_user, check_login
+from Database import has_user, create_user, check_login, get_setting, set_setting
 
 METHODS={'Cash':'c','Cheque':'ce','Transfer':'t'}
 
-NAVY='#14284b'
-BLUE='#2563eb'
-BG='#f1f5f9'
-WHITE='#ffffff'
-TEXT='#0f172a'
-GREY='#64748b'
+THEMES={
+    'dark': dict(NAVY='#070a12',BLUE='#2563eb',BG='#0b1020',CARD='#141b2d',TEXT='#e5e7eb',GREY='#94a3b8',FIELD='#0f1626',LINE='#334155'),
+    'light':dict(NAVY='#14284b',BLUE='#2563eb',BG='#f1f5f9',CARD='#ffffff',TEXT='#0f172a',GREY='#64748b',FIELD='#ffffff',LINE='#cbd5e1'),
+}
+NAVY,BLUE,BG,CARD,TEXT,GREY=(THEMES['dark'][k] for k in ('NAVY','BLUE','BG','CARD','TEXT','GREY'))
+WHITE='#ffffff'                 # text on coloured buttons
 FONT='Helvetica'
+LOGO_LETTERS=(('U','#e0b052'),('t','#d98e6a'),('k','#3b82f6'))    # gold, copper, blue
+HERE=os.path.dirname(os.path.abspath(__file__))
 
 class App(tk.Tk):
     def __init__(self):
@@ -19,26 +23,39 @@ class App(tk.Tk):
         self.title('Bank Manager')
         self.geometry('960x640')
         self.minsize(860,560)
-        self.configure(bg=BG)
+        self.theme=get_setting('theme','dark')       # dark is the default
+        if self.theme not in THEMES:
+            self.theme='dark'
+        self.after_id=None
+        self.mode='intro'
+        self.current='Dashboard'
+        self.logo=None
         self.setup_style()
         self.screen=None
-        self.show_login()
+        self.show_splash()
 
     # ---------- look ----------
     def setup_style(self):
+        global NAVY,BLUE,BG,CARD,TEXT,GREY
+        t=THEMES[self.theme]
+        NAVY,BLUE,BG,CARD,TEXT,GREY=(t[k] for k in ('NAVY','BLUE','BG','CARD','TEXT','GREY'))
+        self.configure(bg=BG)
+        self.option_add('*TCombobox*Listbox.background',t['FIELD'])
+        self.option_add('*TCombobox*Listbox.foreground',TEXT)
         s=ttk.Style(self)
         s.theme_use('clam')                 # lets colours work on a Mac too
         s.configure('TFrame',background=BG)
-        s.configure('Card.TFrame',background=WHITE)
+        s.configure('Card.TFrame',background=CARD)
         s.configure('Side.TFrame',background=NAVY)
         s.configure('TLabel',background=BG,foreground=TEXT,font=(FONT,13))
         s.configure('Title.TLabel',font=(FONT,22,'bold'))
-        s.configure('Card.TLabel',background=WHITE)
-        s.configure('CardTitle.TLabel',background=WHITE,font=(FONT,20,'bold'))
-        s.configure('Hint.TLabel',background=WHITE,foreground=GREY,font=(FONT,11))
+        s.configure('Card.TLabel',background=CARD)
+        s.configure('CardTitle.TLabel',background=CARD,font=(FONT,20,'bold'))
+        s.configure('Hint.TLabel',background=CARD,foreground=GREY,font=(FONT,11))
         s.configure('Brand.TLabel',background=NAVY,foreground=WHITE,font=(FONT,17,'bold'))
-        s.configure('TEntry',padding=7)
-        s.configure('TCombobox',padding=7)
+        s.configure('TEntry',padding=7,fieldbackground=t['FIELD'],foreground=TEXT,insertcolor=TEXT,bordercolor=t['LINE'],lightcolor=t['LINE'],darkcolor=t['LINE'])
+        s.configure('TCombobox',padding=7,fieldbackground=t['FIELD'],background=t['FIELD'],foreground=TEXT,arrowcolor=TEXT,bordercolor=t['LINE'])
+        s.map('TCombobox',fieldbackground=[('readonly',t['FIELD'])],foreground=[('readonly',TEXT)])
         s.configure('TButton',padding=(16,9),font=(FONT,12,'bold'),borderwidth=0)
         s.configure('Primary.TButton',background=BLUE,foreground=WHITE)
         s.map('Primary.TButton',background=[('active','#1d4ed8')])
@@ -48,13 +65,18 @@ class App(tk.Tk):
         s.map('Current.TButton',background=[('active',BLUE)])
         s.map('Side.TButton',background=[('disabled',NAVY),('active','#24406f')],
               foreground=[('disabled','#5b6b8c')])
-        s.configure('Treeview',rowheight=30,font=(FONT,12),background=WHITE,fieldbackground=WHITE)
-        s.configure('Treeview.Heading',font=(FONT,12,'bold'),padding=7)
+        s.configure('Treeview',rowheight=30,font=(FONT,12),background=CARD,fieldbackground=CARD,foreground=TEXT,bordercolor=t['LINE'])
+        s.map('Treeview',background=[('selected',BLUE)],foreground=[('selected',WHITE)])
+        s.configure('Treeview.Heading',font=(FONT,12,'bold'),padding=7,background=t['FIELD'],foreground=TEXT)
 
     def new_screen(self):
         if self.screen:
             self.screen.destroy()
+        if self.after_id:
+            self.after_cancel(self.after_id)         # stop any running animation
+            self.after_id=None
         self.unbind('<Return>')
+        self.unbind('<Key>')
         self.screen=ttk.Frame(self)
         self.screen.pack(fill='both',expand=True)
         return self.screen
@@ -82,8 +104,121 @@ class App(tk.Tk):
         ttk.Button(card,text=text,style='Primary.TButton',command=command).grid(
             row=row,column=column,sticky=sticky,pady=(18,0))
 
+    # ---------- intro: logo, then loading ----------
+    def show_splash(self):
+        self.mode='intro'
+        screen=self.new_screen()
+        self.canvas=tk.Canvas(screen,bg='black',highlightthickness=0)
+        self.canvas.pack(fill='both',expand=True)
+        self.bind('<Key>',self.skip_intro)
+        self.canvas.bind('<Button-1>',self.skip_intro)
+        self.update_idletasks()
+        self.letter=0
+        self.size=8
+        self.grow()
+
+    def centre(self):
+        return (self.canvas.winfo_width() or 960)//2,(self.canvas.winfo_height() or 640)//2
+
+    def grow(self):
+        # the letters U, t and k each grow from small to big, one after another
+        cx,cy=self.centre()
+        if self.letter<len(LOGO_LETTERS):
+            char,colour=LOGO_LETTERS[self.letter]
+            x=cx+(self.letter-1)*170
+            tag=f'letter{self.letter}'
+            self.canvas.delete(tag)
+            self.canvas.create_text(x+3,cy-37,text=char,font=(FONT,self.size,'bold'),fill='#241c0c',tags=tag)
+            self.canvas.create_text(x,cy-40,text=char,font=(FONT,self.size,'bold'),fill=colour,tags=tag)
+            self.size+=12
+            if self.size>126:
+                self.letter+=1
+                self.size=8
+            self.after_id=self.after(35,self.grow)
+        else:
+            self.canvas.create_text(cx+60,cy+70,text='manager',font=(FONT,34,'bold'),fill='#c7c7c7')
+            self.blink(True)
+
+    def blink(self,visible):
+        # all letters are shown: the animation stops and only this prompt blinks until you press
+        cx,cy=self.centre()
+        self.canvas.delete('prompt')
+        if visible:
+            self.canvas.create_text(cx,cy*2-60,text='Click or press any key to continue',
+                                    font=(FONT,14),fill='#9ca3af',tags='prompt')
+        self.after_id=self.after(600,lambda:self.blink(not visible))
+
+    def skip_intro(self,event=None):
+        self.show_loading()
+
+    def show_loading(self):
+        self.mode='loading'
+        screen=self.new_screen()
+        canvas=self.canvas=tk.Canvas(screen,bg='black',highlightthickness=0)
+        canvas.pack(fill='both',expand=True)
+        self.update_idletasks()
+        w=canvas.winfo_width() or 960
+        h=canvas.winfo_height() or 640
+        try:
+            logo=tk.PhotoImage(file=os.path.join(HERE,'logo.png'))
+            self.logo=logo.subsample(max(1,-(-logo.height()//300)))     # shrink to about 300 px tall
+            canvas.create_image(w//2,h//2-50,image=self.logo)
+        except tk.TclError:                          # no logo.png next to this file
+            self.logo=None
+            canvas.create_text(w//2,h//2-50,text='UTK manager',font=(FONT,48,'bold'),fill='#e0b052')
+        self.money=[]
+        for n in range(20):                          # coins and notes falling down
+            x=random.randint(30,w-30)
+            y=random.randint(-h,0)
+            tag=f'money{n}'
+            if n%3:
+                canvas.create_oval(x-15,y-15,x+15,y+15,fill='#e0b052',outline='#a67c1f',width=2,tags=tag)
+                canvas.create_text(x,y,text='$',font=(FONT,15,'bold'),fill='#7a5a10',tags=tag)
+            else:
+                canvas.create_rectangle(x-28,y-15,x+28,y+15,fill='#3f8f4f',outline='#cfe8d3',width=2,tags=tag)
+                canvas.create_oval(x-9,y-9,x+9,y+9,outline='#cfe8d3',tags=tag)
+                canvas.create_text(x,y,text='$',font=(FONT,12,'bold'),fill='#e7f5ea',tags=tag)
+            self.money.append((tag,random.randint(4,9)))
+        left,right,top,bottom=w//2-200,w//2+200,h-80,h-66
+        canvas.create_rectangle(left,top,right,bottom,outline='#374151')
+        self.bar=canvas.create_rectangle(left,top,left,bottom,fill='#e0b052',width=0)
+        self.loading_text=canvas.create_text(w//2,h-102,text='Loading',font=(FONT,14),fill='#e5e7eb')
+        self.progress=0
+        self.tick(w,h,left,top,bottom)
+
+    def tick(self,w,h,left,top,bottom):
+        self.progress+=1.6
+        self.canvas.coords(self.bar,left,top,left+4*min(self.progress,100),bottom)
+        self.canvas.itemconfigure(self.loading_text,text='Loading'+'.'*(int(self.progress/8)%4))
+        for tag,speed in self.money:
+            self.canvas.move(tag,0,speed)
+            box=self.canvas.bbox(tag)
+            if box and box[1]>h:
+                self.canvas.move(tag,0,-(h+100+random.randint(0,150)))
+        if self.progress>=100:
+            self.show_login()
+        else:
+            self.after_id=self.after(40,lambda:self.tick(w,h,left,top,bottom))
+
+    # ---------- theme ----------
+    def theme_button(self,parent):
+        return ttk.Button(parent,text='Light theme' if self.theme=='dark' else 'Dark theme',
+                          style='Side.TButton',command=self.toggle_theme)
+
+    def toggle_theme(self):
+        self.theme='light' if self.theme=='dark' else 'dark'
+        set_setting('theme',self.theme)
+        self.setup_style()
+        if self.mode=='main':
+            page=self.current
+            self.show_main()
+            self.open_page(page)
+        else:
+            self.show_login()
+
     # ---------- login ----------
     def show_login(self):
+        self.mode='login'
         screen=self.new_screen()
         first=not has_user()
         if first:
@@ -91,6 +226,7 @@ class App(tk.Tk):
         else:
             card=self.card(screen,'Bank Manager','Log in to continue.')
         card.place(relx=.5,rely=.5,anchor='center')
+        self.theme_button(screen).place(relx=1,x=-16,y=16,anchor='ne')
         self.username=self.field(card,1,'Username')
         self.password=self.field(card,2,'Password',show='•')
         if first:
@@ -120,6 +256,7 @@ class App(tk.Tk):
 
     # ---------- main window ----------
     def show_main(self):
+        self.mode='main'
         self.a=Bank.load_all()                      # same data as bank.py
         self.cash=self.a.setdefault(0,Bank('cash',0,0,True))
         screen=self.new_screen()
@@ -145,6 +282,7 @@ class App(tk.Tk):
                                           command=lambda n=name:self.open_page(n))
             self.buttons[name].pack(fill='x',pady=3)
         ttk.Button(side,text='Log out',style='Side.TButton',command=self.show_login).pack(side='bottom',fill='x')
+        self.theme_button(side).pack(side='bottom',fill='x',pady=(0,6))
 
         self.refresh()
         self.lock_pages()
@@ -162,6 +300,7 @@ class App(tk.Tk):
     def open_page(self,name):
         if name!='Add account' and not self.has_account():
             name='Add account'                      # add an account first
+        self.current=name
         for other,page in self.pages.items():
             page.pack_forget()
             self.buttons[other].configure(style='Side.TButton')
@@ -217,6 +356,77 @@ class App(tk.Tk):
         self.table.pack(fill='both',expand=True)
         self.table.bind('<<TreeviewSelect>>',self.pick)
         ttk.Label(page,text='Click an account to fill in its number on the other pages.',
+                  foreground=GREY).pack(anchor='w',pady=(8,0))
+        return page
+
+    def page_money(self):
+        page,card=self.form_page('Withdraw / Deposit','Move money in or out of an account.')
+        self.accno=self.field(card,1,'Account number')
+        self.amount=self.field(card,2,'Amount')
+        self.method=self.choice(card,3,'Method')
+        self.other=self.field(card,4,'Other account (transfer only)')
+        row=ttk.Frame(card,style='Card.TFrame')
+        row.grid(row=20,column=0,sticky='w')
+        self.button(row,0,'Withdraw',self.withdraw)
+        ttk.Label(row,text='  ',style='Card.TLabel').grid(row=0,column=1)
+        self.button(row,0,'Deposit',self.deposit,column=2)
+        return page
+
+    def page_close(self):
+        page,card=self.form_page('Close account','The balance is moved out before closing.')
+        self.close_accno=self.field(card,1,'Account number')
+        self.close_method=self.choice(card,2,'Take money by')
+        self.close_other=self.field(card,3,'Other account (cheque or transfer)')
+        self.button(card,20,'Close account',self.close_account,sticky='ew')
+        return page
+
+    # ---------- data helpers ----------
+    def refresh(self):
+        self.table.delete(*self.table.get_children())
+        count,money=0,0
+        for key,b in self.a.items():
+            if key!=0:
+                state='Open' if b.is_active else 'Closed'
+                tags=() if b.is_active else ('closed',)
+                self.table.insert('','end',iid=key,values=(key,b.name,f'{b.balance:.2f}',state),tags=tags)
+                if b.is_active:
+                    count+=1
+                    money+=b.balance
+        self.stats['Open accounts'].configure(text=str(count))
+        self.stats['Total balance'].configure(text=f'{money:.2f}')
+        closed=sum(1 for key,b in self.a.items() if key!=0 and not b.is_active)
+        self.stats['Closed accounts'].configure(text=str(closed))
+        self.total.configure(text=f'Open accounts: {count}     Total balance: {money:.2f}')
+
+    def pick(self,event):
+        selected=self.table.selection()
+        if selected:
+            for entry in (self.accno,self.close_accno):
+                entry.delete(0,'end')
+                entry.insert(0,selected[0])
+
+    def done(self,message):
+        Bank.save_all(self.a)
+        self.refresh()
+        messagebox.showinfo('Done',message)
+
+    def error(self,message):
+        messagebox.showerror('Error',message)
+
+    def get_account(self,entry):
+        account=self.a.get(entry.get().strip())
+        if account and account.is_active:
+            return account
+        self.error('Account not found.')
+
+    def get_other(self,entry,account):
+        other=self.get_account(entry)
+        if other is account:
+            self.error('You cannot use the same account.')
+            return None
+        return other
+
+    def get_amount(self,e(page,text='Click an account to fill in its number on the other pages.',
                   foreground=GREY).pack(anchor='w',pady=(8,0))
         return page
 
