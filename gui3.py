@@ -149,7 +149,8 @@ class App(tk.Tk):
         self.after_id=self.after(600,lambda:self.blink(not visible))
 
     def skip_intro(self,event=None):
-        self.show_loading()
+        if self.mode=='intro':                       # ignore a second click or key
+            self.show_loading()
 
     def show_loading(self):
         self.mode='loading'
@@ -422,7 +423,7 @@ class App(tk.Tk):
     def get_other(self,entry,account):
         other=self.get_account(entry)
         if other is account:
-            self.error('You cannot use the same account.')
+            self.error('You cannot use the same account')
             return None
         return other
 
@@ -506,4 +507,5 @@ class App(tk.Tk):
 
 if __name__=='__main__':
     App().mainloop()
+
     
