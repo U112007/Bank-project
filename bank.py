@@ -1,11 +1,15 @@
-
 import sys
 from bank1 import *
 
 if '--text' not in sys.argv:     # the window opens by default; --text gives the menu
-    from gui3 import App
-    App().mainloop()
-    sys.exit()
+    try:
+        from gui3 import App
+        window=App()
+    except Exception as error:   # no tkinter installed, or no screen
+        print('The window cannot open here (',error,'). Using the text menu instead.')
+    else:
+        window.mainloop()
+        sys.exit()
 
 from getpass import getpass                      # hides the password while typing
 from Database import has_user,create_user,check_login
