@@ -6,8 +6,22 @@ import sqlite3
 
 DB_FILE=os.path.join(os.path.dirname(os.path.abspath(__file__)),'bank.db')
 
-def connect():
-    con=sqlite3.connect(DB_FILE)
+data_file=DB_FILE              # accounts of the person who is logged in
+
+def use_user(username):
+    # the first login keeps bank.db; everyone who signs up later gets a separate file
+    global data_file
+    con=users_table()
+    first=con.execute('SELECT username FROM users ORDER BY rowid').fetchone()
+    con.close()
+    if first and first[0]==username:
+        data_file=DB_FILE
+    else:
+        code=hashlib.sha256(username.encode()).hexdigest()[:12]
+        data_file=os.path.join(os.path.dirname(DB_FILE),f'bank_{code}.db')
+
+def connect(path=None):
+    con=sqlite3.connect(path or data_file)
     con.execute('''CREATE TABLE IF NOT EXISTS accounts(
                        accno TEXT PRIMARY KEY,
                        name TEXT NOT NULL,
@@ -65,7 +79,7 @@ def load_transactions(accno=None):
 
 # ---------- login ----------
 def users_table():
-    con=connect()
+    con=connect(DB_FILE)
     con.execute('CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, salt BLOB NOT NULL, password BLOB NOT NULL)')
     return con
 
@@ -84,14 +98,24 @@ def create_user(username,password):
     with con:    # the password itself is never stored, only its hash
         con.execute('INSERT INTO users VALUES(?,?,?)',(username,salt,hash_password(password,salt)))
     con.close()
+    use_user(username)
+
+def user_exists(username):
+    con=users_table()
+    row=con.execute('SELECT 1 FROM users WHERE username=?',(username,)).fetchone()
+    con.close()
+    return row is not None
 
 def check_login(username,password):
     con=users_table()
     row=con.execute('SELECT salt,password FROM users WHERE username=?',(username,)).fetchone()
     con.close()
-    return row is not None and hmac.compare_digest(row[1],hash_password(password,row[0]))
+    if row is None or not hmac.compare_digest(row[1],hash_password(password,row[0])):
+        return False
+    use_user(username)
+    return True
 def settings_table():
-    con=connect()
+    con=connect(DB_FILE)
     con.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)')
     return con
 

@@ -8,7 +8,8 @@ A bank account manager written in Python, with a text menu, a window (GUI) and a
 - Withdraw and deposit by cash, cheque or transfer
 - Close an account (balance goes to cash or another account)
 - Accounts and balances are saved in a local database
-- Login screen, dark and light themes
+- Login and sign up, with separate accounts for each user
+- Dark and light themes
 - Transaction history in the window
 - Shows whether the bank is open (10:00 to 17:59)
  

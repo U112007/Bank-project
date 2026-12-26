@@ -3,7 +3,7 @@ import random
 import tkinter as tk
 from tkinter import ttk, messagebox
 from bank1 import Bank
-from Database import has_user, create_user, check_login, get_setting, set_setting, load_transactions
+from Database import has_user, create_user, check_login, get_setting, set_setting, load_transactions, user_exists
 
 METHODS={'Cash':'c','Cheque':'ce','Transfer':'t'}
 
@@ -221,12 +221,12 @@ class App(tk.Tk):
             self.show_login()
 
     # ---------- login ----------
-    def show_login(self):
+    def show_login(self,signup=False):
         self.mode='login'
         screen=self.new_screen()
-        first=not has_user()
+        first=signup or not has_user()              # True shows the sign up form
         if first:
-            card=self.card(screen,'Create your login','First time only: choose a username and password.')
+            card=self.card(screen,'Create your login','Choose a username and password.')
         else:
             card=self.card(screen,'Bank Manager','Log in to continue.')
         card.place(relx=.5,rely=.5,anchor='center')
@@ -237,6 +237,9 @@ class App(tk.Tk):
             self.confirm=self.field(card,3,'Confirm password',show='•')
         action=self.register if first else self.login
         self.button(card,20,'Create login' if first else 'Log in',action,sticky='ew')
+        if has_user():
+            ttk.Button(card,text='Back to log in' if first else 'New here? Sign up',style='Primary.TButton',
+                       command=lambda:self.show_login(signup=not first)).grid(row=21,column=0,sticky='ew',pady=(8,0))
         self.bind('<Return>',lambda event:action())
         self.username.focus_set()
 
@@ -249,6 +252,8 @@ class App(tk.Tk):
             return self.error('The password needs at least 6 characters.')
         if password!=self.confirm.get():
             return self.error('The passwords do not match.')
+        if user_exists(username):
+            return self.error('That username is already taken.')
         create_user(username,password)
         self.show_main()
 
