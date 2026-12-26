@@ -8,6 +8,8 @@ A bank account manager written in Python, with a text menu, a window (GUI) and a
 - Withdraw and deposit by cash, cheque or transfer
 - Close an account (balance goes to cash or another account)
 - Accounts and balances are saved in a local database
+- Login screen, dark and light themes
+- Transaction history in the window
 - Shows whether the bank is open (10:00 to 17:59)
  
 ## Requirements
@@ -22,8 +24,8 @@ No packages to install with `pip`.
 ```bash
 git clone https://github.com/U112007/Bank-project.git
 cd Bank-project
-python3 bank.py          # text menu
-python3 bank.py --gui    # window (same as: python3 gui3.py)
+python3 bank.py          # window (same as: python3 gui3.py)
+python3 bank.py --text   # text menu
 ```
  
 ## Project structure
@@ -61,9 +63,8 @@ On a prompt for an existing account number, press Enter on an empty line to go b
 ## Known limitations
  
 - Do not run the menu and the window at the same time; one can overwrite the other's changes.
-- There is no login or password.
 - Balances are stored as decimal (floating point) numbers, so tiny rounding errors are possible.
-- No transaction history.
+- Transaction history starts from the first change saved after this update.
  
 This is a learning project, not for real money.
  
@@ -80,4 +81,3 @@ Utkarsh Banaitkar
 [MIT](LICENSE)
  
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/U112007/Bank-project)
- 

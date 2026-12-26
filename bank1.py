@@ -18,10 +18,10 @@ class Bank:
         return accounts
 
     @staticmethod
-    def save_all(accounts):
+    def save_all(accounts,method=''):
         for b in accounts.values():
             b.balance=round(b.balance,2)    # keep money to 2 decimals
-        save_rows([(str(key),b.name,b.balance,int(b.is_active)) for key,b in accounts.items()])
+        save_rows([(str(key),b.name,b.balance,int(b.is_active)) for key,b in accounts.items()],method)
 
 
 

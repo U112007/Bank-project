@@ -3,7 +3,7 @@ import random
 import tkinter as tk
 from tkinter import ttk, messagebox
 from bank1 import Bank
-from Database import has_user, create_user, check_login, get_setting, set_setting
+from Database import has_user, create_user, check_login, get_setting, set_setting, load_transactions
 
 METHODS={'Cash':'c','Cheque':'ce','Transfer':'t'}
 
@@ -27,6 +27,8 @@ class App(tk.Tk):
         if self.theme not in THEMES:
             self.theme='dark'
         self.after_id=None
+        self.toast=None
+        self.toast_id=None
         self.mode='intro'
         self.current='Dashboard'
         self.logo=None
@@ -79,6 +81,7 @@ class App(tk.Tk):
         self.unbind('<Key>')
         self.screen=ttk.Frame(self)
         self.screen.pack(fill='both',expand=True)
+        self.hide_toast()
         return self.screen
 
     def card(self,parent,title,hint):
@@ -274,11 +277,15 @@ class App(tk.Tk):
         self.body=ttk.Frame(right)
         self.body.pack(fill='both',expand=True)
 
+        self.body.rowconfigure(0,weight=1)
+        self.body.columnconfigure(0,weight=1)
         self.pages={}
         self.buttons={}
         for name,build in (('Dashboard',self.page_dashboard),('Add account',self.page_add),('Accounts',self.page_accounts),
+                           ('Transactions',self.page_history),
                            ('Withdraw / Deposit',self.page_money),('Close account',self.page_close)):
             self.pages[name]=build()
+            self.pages[name].grid(row=0,column=0,sticky='nsew')
             self.buttons[name]=ttk.Button(side,text=name,style='Side.TButton',width=20,
                                           command=lambda n=name:self.open_page(n))
             self.buttons[name].pack(fill='x',pady=3)
@@ -303,14 +310,16 @@ class App(tk.Tk):
             name='Add account'                      # add an account first
         self.current=name
         for other,page in self.pages.items():
-            page.pack_forget()
             self.buttons[other].configure(style='Side.TButton')
-        self.pages[name].pack(fill='both',expand=True)
+        self.pages[name].tkraise()
         self.buttons[name].configure(style='Current.TButton')
         self.unbind('<Return>')
         if name=='Add account':
             self.bind('<Return>',lambda event:self.add())
             self.new_name.focus_set()
+        else:
+            self.focus_set()
+        self.update_idletasks()                     # draw the page right away
 
     def form_page(self,title,hint):
         page=ttk.Frame(self.body)
@@ -333,6 +342,9 @@ class App(tk.Tk):
         for col,name in enumerate(('Add account','Withdraw / Deposit','Accounts')):
             ttk.Button(page,text=name,style='Primary.TButton',
                        command=lambda n=name:self.open_page(n)).grid(row=3,column=col,sticky='ew',padx=(0,12))
+        ttk.Label(page,text='Recent transactions').grid(row=4,column=0,columnspan=3,sticky='w',pady=(28,8))
+        frame,self.recent=self.make_table(page,(('Date and time',140),('Bank',120),('Type',100),('Amount',100)),height=4)
+        frame.grid(row=5,column=0,columnspan=3,sticky='nsew',padx=(0,12))
         return page
 
     def page_add(self):
@@ -359,6 +371,49 @@ class App(tk.Tk):
         ttk.Label(page,text='Click an account to fill in its number on the other pages.',
                   foreground=GREY).pack(anchor='w',pady=(8,0))
         return page
+
+    def make_table(self,parent,columns,height=10):
+        frame=ttk.Frame(parent)
+        ids=[str(n) for n in range(len(columns))]
+        table=ttk.Treeview(frame,columns=ids,show='headings',height=height)
+        for col,(title,width) in zip(ids,columns):
+            table.heading(col,text=title,anchor='w')
+            table.column(col,width=width,minwidth=60,anchor='w')
+        table.tag_configure('in',foreground='#22a559')
+        table.tag_configure('out',foreground='#e5534b')
+        bar=ttk.Scrollbar(frame,orient='vertical',command=table.yview)
+        table.configure(yscrollcommand=bar.set)
+        table.pack(side='left',fill='both',expand=True)
+        bar.pack(side='right',fill='y')
+        return frame,table
+
+    def page_history(self):
+        page=ttk.Frame(self.body)
+        ttk.Label(page,text='Transactions',style='Title.TLabel').pack(anchor='w')
+        row=ttk.Frame(page)
+        row.pack(fill='x',pady=(6,12))
+        ttk.Label(row,text='Show account',foreground=GREY).pack(side='left')
+        self.filter=ttk.Combobox(row,state='readonly',width=30,font=(FONT,12))
+        self.filter.pack(side='left',padx=10)
+        self.filter.bind('<<ComboboxSelected>>',lambda event:self.show_history())
+        frame,self.history=self.make_table(page,(('Date and time',150),('Account',100),('Bank',60),('Type',90),
+                                                 ('Method',75),('Amount',80),('Balance',80)))
+        frame.pack(fill='both',expand=True)
+        return page
+
+    def fill(self,table,rows,full=True):
+        table.delete(*table.get_children())
+        for time,accno,name,kind,method,amount,balance in rows:
+            tags=('in',) if amount>0 else ('out',) if amount<0 else ()
+            if full:
+                values=(time,accno,name,kind,method or '-',f'{amount:+.2f}',f'{balance:.2f}')
+            else:
+                values=(time,name,kind,f'{amount:+.2f}')
+            table.insert('','end',values=values,tags=tags)
+
+    def show_history(self):
+        choice=self.filter.get().split(' ')[0]
+        self.fill(self.history,load_transactions(None if choice in ('','All') else choice))
 
     def page_money(self):
         page,card=self.form_page('Withdraw / Deposit','Move money in or out of an account.')
@@ -397,6 +452,12 @@ class App(tk.Tk):
         self.stats['Total balance'].configure(text=f'{money:.2f}')
         closed=sum(1 for key,b in self.a.items() if key!=0 and not b.is_active)
         self.stats['Closed accounts'].configure(text=str(closed))
+        self.fill(self.recent,load_transactions()[:5],full=False)
+        current=self.filter.get()
+        choices=['All accounts']+[f'{key}  {b.name}' for key,b in self.a.items() if key!=0]
+        self.filter.configure(values=choices)
+        self.filter.set(current if current in choices else 'All accounts')
+        self.show_history()
         self.total.configure(text=f'Open accounts: {count}     Total balance: {money:.2f}')
 
     def pick(self,event):
@@ -406,13 +467,30 @@ class App(tk.Tk):
                 entry.delete(0,'end')
                 entry.insert(0,selected[0])
 
-    def done(self,message):
-        Bank.save_all(self.a)
+    def done(self,message,method=''):
+        Bank.save_all(self.a,method)
         self.refresh()
-        messagebox.showinfo('Done',message)
+        self.notify('✓  '+message,'#15803d')
 
     def error(self,message):
-        messagebox.showerror('Error',message)
+        self.notify('✕  '+message,'#b91c1c')
+
+    def notify(self,message,colour):
+        # a banner drawn inside the window: no pop-up to steal the mouse or keyboard
+        self.hide_toast()
+        self.toast=tk.Label(self,text=message,bg=colour,fg=WHITE,font=(FONT,13,'bold'),padx=18,pady=10)
+        self.toast.place(relx=.5,rely=1,y=-20,anchor='s')
+        self.toast.lift()
+        self.toast_id=self.after(3500,self.hide_toast)
+        self.update_idletasks()
+
+    def hide_toast(self):
+        if self.toast_id:
+            self.after_cancel(self.toast_id)
+            self.toast_id=None
+        if self.toast:
+            self.toast.destroy()
+            self.toast=None
 
     def get_account(self,entry):
         account=self.a.get(entry.get().strip())
@@ -483,7 +561,7 @@ class App(tk.Tk):
         else:
             account.withdraw(other,amount,choice)
         self.amount.delete(0,'end')
-        self.done('Deposit recorded.' if deposit else 'Withdrawal recorded.')
+        self.done('Deposit recorded.' if deposit else 'Withdrawal recorded.',self.method.get())
 
     def close_account(self):
         account=self.get_account(self.close_accno)
@@ -495,7 +573,7 @@ class App(tk.Tk):
             other=self.get_other(self.close_other,account)
             if not other:
                 return
-        if not messagebox.askyesno('Close account',f'Close the account in {account.name}?'):
+        if not messagebox.askyesno('Close account',f'Close the account in {account.name}?',parent=self):
             return
         if choice=='c':
             self.cash.balance+=account.balance
@@ -503,7 +581,7 @@ class App(tk.Tk):
         else:
             account.cla(other,choice)
         account.is_active=False
-        self.done('Account closed.')
+        self.done('Account closed.',self.close_method.get())
 
 if __name__=='__main__':
     App().mainloop()

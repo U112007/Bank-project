@@ -1,3 +1,4 @@
+import datetime
 import hashlib
 import hmac
 import os
@@ -12,6 +13,15 @@ def connect():
                        name TEXT NOT NULL,
                        balance REAL NOT NULL,
                        is_active INTEGER NOT NULL)''')
+    con.execute('''CREATE TABLE IF NOT EXISTS transactions(
+                       id INTEGER PRIMARY KEY AUTOINCREMENT,
+                       time TEXT NOT NULL,
+                       accno TEXT NOT NULL,
+                       name TEXT NOT NULL,
+                       kind TEXT NOT NULL,
+                       method TEXT NOT NULL,
+                       amount REAL NOT NULL,
+                       balance REAL NOT NULL)''')
     return con
 
 def load_rows():
@@ -20,11 +30,38 @@ def load_rows():
     con.close()
     return rows
 
-def save_rows(rows):
+def save_rows(rows,method=''):
     con=connect()
-    with con:    # all rows are saved together, or none of them
+    with con:    # accounts and history are saved together, or not at all
+        old={r[0]:(r[1],r[2]) for r in con.execute('SELECT accno,balance,is_active FROM accounts')}
+        now=datetime.datetime.now().strftime('%d-%m-%Y %H:%M')
+        for accno,name,balance,is_active in rows:
+            if accno=='0':                  # the cash account is not listed
+                continue
+            before,was_active=old.get(accno,(0,None))
+            change=round(balance-before,2)
+            if was_active is None:
+                kind='Opened'
+            elif was_active and not is_active:
+                kind='Closed'
+            elif change:
+                kind='Deposit' if change>0 else 'Withdrawal'
+            else:
+                continue                    # nothing changed
+            con.execute('INSERT INTO transactions(time,accno,name,kind,method,amount,balance) VALUES(?,?,?,?,?,?,?)',
+                        (now,accno,name,kind,method,change,balance))
         con.executemany('INSERT OR REPLACE INTO accounts(accno,name,balance,is_active) VALUES(?,?,?,?)',rows)
     con.close()
+
+def load_transactions(accno=None):
+    con=connect()
+    sql='SELECT time,accno,name,kind,method,amount,balance FROM transactions'
+    if accno:
+        rows=con.execute(sql+' WHERE accno=? ORDER BY id DESC',(accno,)).fetchall()
+    else:
+        rows=con.execute(sql+' ORDER BY id DESC').fetchall()
+    con.close()
+    return rows
 
 # ---------- login ----------
 def users_table():
