@@ -20,7 +20,7 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title('Bank Manager')
+        self.title('UTK Manager')
         self.geometry('960x640')
         self.minsize(860,560)
         self.theme=get_setting('theme','dark')       # dark is the default
@@ -228,7 +228,7 @@ class App(tk.Tk):
         if first:
             card=self.card(screen,'Create your login','Choose a username and password.')
         else:
-            card=self.card(screen,'Bank Manager','Log in to continue.')
+            card=self.card(screen,'UTK Manager','Log in to continue.')
         card.place(relx=.5,rely=.5,anchor='center')
         self.theme_button(screen).place(relx=1,x=-16,y=16,anchor='ne')
         self.username=self.field(card,1,'Username')
@@ -590,5 +590,3 @@ class App(tk.Tk):
 
 if __name__=='__main__':
     App().mainloop()
-
-    
