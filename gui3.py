@@ -272,7 +272,7 @@ class App(tk.Tk):
 
         side=ttk.Frame(screen,style='Side.TFrame',padding=14,width=220)
         side.pack(side='left',fill='y')
-        ttk.Label(side,text='Bank Manager',style='Brand.TLabel').pack(anchor='w',pady=(6,24),padx=6)
+        ttk.Label(side,text='UTK Manager',style='Brand.TLabel').pack(anchor='w',pady=(6,24),padx=6)
 
         right=ttk.Frame(screen,padding=28)
         right.pack(side='left',fill='both',expand=True)
