@@ -57,7 +57,8 @@ python3 bank.py --text   # text menu
 
 `bank.py` or `gui3.py` takes your input, `Bank` objects change the balances, and `Database.py` writes them to `bank.db`.
 
-![Bank project diagram](Bank-Project-Diagram.svg)
+https://gitdiagram.com/U112007/Bank-project.md
+
 
 ## Menu options
 
