@@ -1,4 +1,5 @@
 __pycache__/
+mail.json
 *.pyc
 .DS_Store
 bank.db
