@@ -1,9 +1,15 @@
 import os
 import random
+import re
+import threading
+import time
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from bank1 import Bank
-from Database import has_user, create_user, check_login, get_setting, set_setting, load_transactions, user_exists
+from Database import (has_user, create_user, check_login, get_setting, set_setting, load_transactions,
+                      user_exists, save_profile, get_email, set_password)
+from effects import HoldButton, circle_reveal, elastic, particles, skeleton
+import security
 
 METHODS={'Cash':'c','Cheque':'ce','Transfer':'t'}
 
@@ -16,13 +22,29 @@ WHITE='#ffffff'                 # text on coloured buttons
 FONT='Helvetica'
 LOGO_LETTERS=(('U','#e0b052'),('t','#d98e6a'),('k','#3b82f6'))    # gold, copper, blue
 HERE=os.path.dirname(os.path.abspath(__file__))
+EMAIL=re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+STEPS=('Create login','Add account','Go')
+TERMS={
+    'Terms and Conditions':
+        'UTK Manager is a learning project, not a bank. Do not use it for real money.\n\n'
+        'You must be %d or older. Keep your password to yourself. If you enter a wrong password 3 times, '
+        'you wait 2 minutes.\n\nYou use this software without any warranty (MIT License).'
+        % security.MIN_AGE,
+    'Privacy Policy':
+        'UTK Manager keeps your data in database files on this computer.\n\n'
+        'It stores a salted hash of your password, not the password. It does NOT encrypt your account numbers, '
+        'balances, email or birth year. Anyone who can open the files can read them.\n\n'
+        'For a password reset, the app sends a code to your email through Gmail. To erase your data, '
+        'delete the .db files.',
+}
+
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title('UTK Manager')
-        self.geometry('960x640')
-        self.minsize(860,560)
+        self.geometry('960x700')
+        self.minsize(860,660)
         self.theme=get_setting('theme','dark')       # dark is the default
         if self.theme not in THEMES:
             self.theme='dark'
@@ -32,6 +54,11 @@ class App(tk.Tk):
         self.mode='intro'
         self.current='Dashboard'
         self.logo=None
+        self.user=None
+        self.lock_job=None
+        self.skeleton=None
+        self.switching=False
+        self.signing_up=False
         self.setup_style()
         self.screen=None
         self.show_splash()
@@ -52,6 +79,8 @@ class App(tk.Tk):
         s.configure('TLabel',background=BG,foreground=TEXT,font=(FONT,13))
         s.configure('Title.TLabel',font=(FONT,22,'bold'))
         s.configure('Card.TLabel',background=CARD)
+        s.configure('Card.TCheckbutton',background=CARD,foreground=TEXT,font=(FONT,11))
+        s.map('Card.TCheckbutton',background=[('active',CARD)])
         s.configure('CardTitle.TLabel',background=CARD,font=(FONT,20,'bold'))
         s.configure('Hint.TLabel',background=CARD,foreground=GREY,font=(FONT,11))
         s.configure('Brand.TLabel',background=NAVY,foreground=WHITE,font=(FONT,17,'bold'))
@@ -206,387 +235,268 @@ class App(tk.Tk):
 
     # ---------- theme ----------
     def theme_button(self,parent):
-        return ttk.Button(parent,text='Light theme' if self.theme=='dark' else 'Dark theme',
-                          style='Side.TButton',command=self.toggle_theme)
+        button=ttk.Button(parent,text='Light theme' if self.theme=='dark' else 'Dark theme',style='Side.TButton')
+        button.configure(command=lambda:self.toggle_theme(button))
+        return button
 
-    def toggle_theme(self):
-        self.theme='light' if self.theme=='dark' else 'dark'
-        set_setting('theme',self.theme)
+    def toggle_theme(self,button):
+        if self.switching:
+            return
+        self.switching=True
+        x=button.winfo_rootx()-self.winfo_rootx()+button.winfo_width()//2
+        y=button.winfo_rooty()-self.winfo_rooty()+button.winfo_height()//2
+        new='light' if self.theme=='dark' else 'dark'
+        circle_reveal(self,x,y,THEMES[new]['BG'],lambda:self.apply_theme(new))
+
+    def apply_theme(self,new):
+        self.theme=new
+        self.switching=False
+        set_setting('theme',new)
         self.setup_style()
         if self.mode=='main':
             page=self.current
             self.show_main()
-            self.open_page(page)
-        else:
-            self.show_login()
+            self.open_page(page,animate=False)
+        elif self.mode=='login':
+            self.show_login(signup=self.signing_up)
 
     # ---------- login ----------
+    def steps(self,parent,done):
+        """Create login -> Add account -> Go, with the current step highlighted."""
+        row=tk.Canvas(parent,width=420,height=58,bg=BG,highlightthickness=0)
+        for n,name in enumerate(STEPS):
+            x=60+n*150
+            colour='#22c55e' if n<done else BLUE if n==done else '#64748b'
+            if n:
+                row.create_line(x-135,18,x-15,18,width=3,fill='#22c55e' if n<=done else '#64748b')
+            row.create_oval(x-13,5,x+13,31,fill=colour,outline='')
+            row.create_text(x,18,text='✓' if n<done else str(n+1),fill=WHITE,font=(FONT,11,'bold'))
+            row.create_text(x,47,text=name,fill=TEXT,font=(FONT,11))
+        return row
+
+    def link(self,parent,text,command):
+        label=ttk.Label(parent,text=text,style='Card.TLabel',foreground='#3b82f6',cursor='hand2',
+                        font=(FONT,11,'underline'))
+        label.bind('<Button-1>',lambda event:command())
+        return label
+
+    def dialog(self,title):
+        box=tk.Toplevel(self,bg=CARD)
+        box.title(title)
+        box.transient(self)
+        box.resizable(False,False)
+        card=ttk.Frame(box,style='Card.TFrame',padding=24)
+        card.pack(fill='both',expand=True)
+        box.bind('<Escape>',lambda event:box.destroy())
+        box.after(50,lambda:box.winfo_exists() and box.grab_set())
+        return box,card
+
+    def show_terms(self,title):
+        box,card=self.dialog(title)
+        ttk.Label(card,text=title,style='CardTitle.TLabel').pack(anchor='w')
+        ttk.Label(card,text=TERMS[title],style='Card.TLabel',wraplength=430,justify='left').pack(anchor='w',pady=14)
+        ttk.Button(card,text='Close',style='Primary.TButton',command=box.destroy).pack(anchor='e')
+
     def show_login(self,signup=False):
         self.mode='login'
         screen=self.new_screen()
         first=signup or not has_user()              # True shows the sign up form
-        if first:
-            card=self.card(screen,'Create your login','Choose a username and password.')
-        else:
-            card=self.card(screen,'UTK Manager','Log in to continue.')
-        card.place(relx=.5,rely=.5,anchor='center')
+        self.signing_up=first
+        holder=ttk.Frame(screen)
+        holder.place(relx=.5,rely=.5,anchor='center')
         self.theme_button(screen).place(relx=1,x=-16,y=16,anchor='ne')
+        if first:
+            self.signup_form(holder)
+        else:
+            self.login_form(holder)
+        self.username.focus_set()
+
+    def login_form(self,holder):
+        card=self.card(holder,'UTK Manager','Log in to continue.')
+        card.pack()
         self.username=self.field(card,1,'Username')
         self.password=self.field(card,2,'Password',show='•')
-        if first:
-            self.confirm=self.field(card,3,'Confirm password',show='•')
-        action=self.register if first else self.login
-        self.button(card,20,'Create login' if first else 'Log in',action,sticky='ew')
+        self.link(card,'Forgot password?',self.forgot).grid(row=6,column=0,sticky='e',pady=(6,0))
+        self.button(card,20,'Log in',self.login,sticky='ew')
+        self.lock_label=ttk.Label(card,style='Hint.TLabel')
+        self.lock_label.grid(row=21,column=0,pady=(6,0))
+        ttk.Button(card,text='New here? Sign up',style='Primary.TButton',
+                   command=lambda:self.show_login(signup=True)).grid(row=22,column=0,sticky='ew',pady=(8,0))
+        self.bind('<Return>',lambda event:self.login())
+
+    def signup_form(self,holder):
+        self.steps(holder,0).pack(pady=(0,8))
+        card=self.card(holder,'Create your login','Fill in all the fields.')
+        card.pack()
+        card.configure(padding=(30,14))
+        entries=[]
+        for row,(text,show) in enumerate((('Username',''),('Password','•'),('Confirm password','•'),
+                                          ('Email (for password reset)',''),('Birth year (YYYY)',''))):
+            ttk.Label(card,text=text,style='Card.TLabel',font=(FONT,11)).grid(row=row+2,column=0,sticky='w',padx=(0,12),pady=3)
+            entry=ttk.Entry(card,width=24,font=(FONT,12),show=show)
+            entry.grid(row=row+2,column=1,sticky='w',pady=3)
+            entries.append(entry)
+        self.username,self.password,self.confirm,self.email,self.year=entries
+        rules=ttk.Frame(card,style='Card.TFrame')
+        rules.grid(row=7,column=0,columnspan=2,sticky='w',pady=(6,0))
+        self.rule_labels=[ttk.Label(rules,style='Card.TLabel',font=(FONT,11)) for _ in range(5)]
+        for n,label in enumerate(self.rule_labels):
+            label.grid(row=n//2,column=n%2,sticky='w',padx=(0,18))
+        for entry in (self.password,self.confirm):
+            entry.bind('<KeyRelease>',lambda event:self.check_rules())
+        self.check_rules()
+        self.agree=tk.BooleanVar(value=False)
+        ttk.Checkbutton(card,text='I accept the Terms and the Privacy Policy',variable=self.agree,
+                        style='Card.TCheckbutton').grid(row=8,column=0,columnspan=2,sticky='w',pady=(8,0))
+        links=ttk.Frame(card,style='Card.TFrame')
+        links.grid(row=9,column=0,columnspan=2,sticky='w')
+        for title in TERMS:
+            self.link(links,title,lambda t=title:self.show_terms(t)).pack(side='left',padx=(0,16))
+        self.button(card,20,'Create login',self.register,sticky='ew')
+        card.grid_slaves(row=20)[0].grid_configure(columnspan=2,pady=(10,0))
         if has_user():
-            ttk.Button(card,text='Back to log in' if first else 'New here? Sign up',style='Primary.TButton',
-                       command=lambda:self.show_login(signup=not first)).grid(row=21,column=0,sticky='ew',pady=(8,0))
-        self.bind('<Return>',lambda event:action())
-        self.username.focus_set()
+            self.link(links,'Back to log in',self.show_login).pack(side='left')
+        self.bind('<Return>',lambda event:self.register())
+
+    def check_rules(self):
+        password=self.password.get()
+        rules=security.password_rules(password)
+        rules.append(('Passwords match',bool(password) and password==self.confirm.get()))
+        for label,(text,ok) in zip(self.rule_labels,rules):
+            label.configure(text=('✓ ' if ok else '✗ ')+text,foreground='#22a559' if ok else '#e5534b')
 
     def register(self):
         username=self.username.get().strip()
         password=self.password.get()
+        email=self.email.get().strip()
+        year=self.year.get().strip()
         if not username:
             return self.error('Please enter a username.')
-        if len(password)<6:
-            return self.error('The password needs at least 6 characters.')
+        if not security.password_ok(password):
+            return self.error('Your password misses a rule marked ✗.')
         if password!=self.confirm.get():
             return self.error('The passwords do not match.')
+        if not EMAIL.match(email):
+            return self.error('Please enter a valid email.')
+        this_year=time.localtime().tm_year
+        if not (year.isdecimal() and 1900<=int(year)<=this_year):
+            return self.error('Please enter your birth year, like 2000.')
+        if this_year-int(year)<security.MIN_AGE:
+            return self.error(f'You must be {security.MIN_AGE} or older.')
+        if not self.agree.get():
+            return self.error('Please accept the Terms and the Privacy Policy.')
         if user_exists(username):
             return self.error('That username is already taken.')
         create_user(username,password)
+        save_profile(username,email,int(year))
+        self.user=username
         self.show_main()
+        particles(self,self.winfo_width()//2,self.winfo_height()//2)
 
     def login(self):
-        if check_login(self.username.get().strip(),self.password.get()):
+        username=self.username.get().strip()
+        if security.seconds_locked(username):
+            return self.countdown(username)
+        if check_login(username,self.password.get()):
+            security.clear_attempts(username)
+            self.user=username
             return self.show_main()
         self.password.delete(0,'end')
-        self.error('Wrong username or password.')
+        left=security.wrong_attempt(username)
+        if left:
+            self.error(f'Wrong username or password. Tries left: {left}')
+        else:
+            self.countdown(username)
+
+    def countdown(self,username):
+        label=self.lock_label
+        if self.mode!='login' or not label.winfo_exists():
+            return
+        wait=security.seconds_locked(username)
+        if wait:
+            self.hide_toast()
+                if self.lock_job:
+            self.after_cancel(self.lock_job)
+        self.lock_job=self.after(500,self.countdown,username) if wait else None
+
+    # ---------- forgot password ----------
+    def forgot(self):
+        box,card=self.dialog('Reset password')
+        ttk.Label(card,text='Reset password',style='CardTitle.TLabel').grid(row=0,column=0,sticky='w')
+        name=self.field(card,1,'Username')
+        name.insert(0,self.username.get().strip())
+        info=ttk.Label(card,style='Hint.TLabel',wraplength=320)
+        info.grid(row=30,column=0,sticky='w',pady=(10,0))
+        state={'code':None,'user':None,'until':0,'tries':0,'sent':0}
+
+        def send():
+            user=name.get().strip()
+            email=get_email(user)
+            if not email:
+                return info.configure(text='That username has no recovery email.')
+            if time.time()-state['sent']<60:
+                return info.configure(text='Please wait a minute before asking again.')
+            state['sent']=time.time()
+            code,result=security.new_otp(),[]
+            def work():
+                try:
+                    security.send_otp(email,code)
+                    result.append(None)
+                except Exception as error:
+                    result.append(str(error))
+            def check():
+                if not box.winfo_exists():
+                    return
+                if not result:
+                    return box.after(200,check)
+                if result[0]:
+                    state['sent']=0
+                    return info.configure(text='Could not send: '+result[0])
+                state.update(code=code,user=user,until=time.time()+security.OTP_SECONDS,tries=3)
+                info.configure(text=f'Code sent to {email[:2]}***@{email.split("@")[1]}. It works for 5 minutes.')
+            info.configure(text='Sending...')
+            threading.Thread(target=work,daemon=True).start()
+            check()
+
+        ttk.Button(card,text='Send code',style='Primary.TButton',command=send).grid(row=4,column=0,sticky='ew',pady=(10,0))
+        code_entry=self.field(card,3,'6 digit code')
+        new=self.field(card,4,'New password (6+, upper, lower, symbol)',show='•')
+
+        def reset():
+            if not state['code'] or time.time()>state['until'] or state['tries']<1:
+                return info.configure(text='Ask for a new code first.')
+            if code_entry.get().strip()!=state['code']:
+                state['tries']-=1
+                return info.configure(text=f'Wrong code. Tries left: {state["tries"]}')
+            if not security.password_ok(new.get()):
+                return info.configure(text='Use 6+ characters with upper, lower case and a symbol.')
+            set_password(state['user'],new.get())
+            security.clear_attempts(state['user'])
+            box.destroy()
+            self.notify('✓  Password changed. Log in now.','#15803d')
+
+        ttk.Button(card,text='Change password',style='Primary.TButton',command=reset).grid(row=20,column=0,sticky='ew',pady=(14,0))
+
+    def recovery_email(self):
+        box,card=self.dialog('Recovery email')
+        entry=self.field(card,0,'Email for password reset codes')
+        entry.insert(0,get_email(self.user) or '')
+        password=self.field(card,1,'Your password',show='•')
+        def save():
+            if not EMAIL.match(entry.get().strip()):
+                return self.error('Please enter a valid email.')
+            if not check_login(self.user,password.get()):
+                return self.error('Wrong password.')
+            save_profile(self.user,entry.get().strip())
+            box.destroy()
+            self.notify('✓  Recovery email saved.','#15803d')
+        self.button(card,20,'Save',save,sticky='ew')
 
     # ---------- main window ----------
     def show_main(self):
         self.mode='main'
-        self.a=Bank.load_all()                      # same data as bank.py
+        self.a=Bank.load_all()
         self.cash=self.a.setdefault(0,Bank('cash',0,0,True))
         screen=self.new_screen()
-
-        side=ttk.Frame(screen,style='Side.TFrame',padding=14,width=220)
-        side.pack(side='left',fill='y')
-        ttk.Label(side,text='UTK Manager',style='Brand.TLabel').pack(anchor='w',pady=(6,24),padx=6)
-
-        right=ttk.Frame(screen,padding=28)
-        right.pack(side='left',fill='both',expand=True)
-        open_now=Bank.is_open_now()
-        ttk.Label(right,text='● The bank is open now' if open_now else '● The bank is closed now',
-                  foreground='#15803d' if open_now else '#b91c1c').pack(anchor='e')
-        self.body=ttk.Frame(right)
-        self.body.pack(fill='both',expand=True)
-
-        self.body.rowconfigure(0,weight=1)
-        self.body.columnconfigure(0,weight=1)
-        self.pages={}
-        self.buttons={}
-        for name,build in (('Dashboard',self.page_dashboard),('Add account',self.page_add),('Accounts',self.page_accounts),
-                           ('Transactions',self.page_history),
-                           ('Withdraw / Deposit',self.page_money),('Close account',self.page_close)):
-            self.pages[name]=build()
-            self.pages[name].grid(row=0,column=0,sticky='nsew')
-            self.buttons[name]=ttk.Button(side,text=name,style='Side.TButton',width=20,
-                                          command=lambda n=name:self.open_page(n))
-            self.buttons[name].pack(fill='x',pady=3)
-        ttk.Button(side,text='Log out',style='Side.TButton',command=self.show_login).pack(side='bottom',fill='x')
-        self.theme_button(side).pack(side='bottom',fill='x',pady=(0,6))
-
-        self.refresh()
-        self.lock_pages()
-        self.open_page('Dashboard' if self.has_account() else 'Add account')
-
-    def has_account(self):
-        return any(key!=0 for key in self.a)        # key 0 is the cash account
-
-    def lock_pages(self):
-        state=['!disabled'] if self.has_account() else ['disabled']
-        for name,button in self.buttons.items():
-            if name!='Add account':
-                button.state(state)
-
-    def open_page(self,name):
-        if name!='Add account' and not self.has_account():
-            name='Add account'                      # add an account first
-        self.current=name
-        for other,page in self.pages.items():
-            self.buttons[other].configure(style='Side.TButton')
-        self.pages[name].tkraise()
-        self.buttons[name].configure(style='Current.TButton')
-        self.unbind('<Return>')
-        if name=='Add account':
-            self.bind('<Return>',lambda event:self.add())
-            self.new_name.focus_set()
-        else:
-            self.focus_set()
-        self.update_idletasks()                     # draw the page right away
-
-    def form_page(self,title,hint):
-        page=ttk.Frame(self.body)
-        card=self.card(page,title,hint)
-        card.pack(anchor='n',pady=20)
-        return page,card
-
-    def page_dashboard(self):
-        page=ttk.Frame(self.body)
-        ttk.Label(page,text='Dashboard',style='Title.TLabel').grid(row=0,column=0,columnspan=3,sticky='w',pady=(0,16))
-        self.stats={}
-        for col,title in enumerate(('Open accounts','Total balance','Closed accounts')):
-            card=ttk.Frame(page,style='Card.TFrame',padding=18)
-            card.grid(row=1,column=col,sticky='nsew',padx=(0,12))
-            ttk.Label(card,text=title,style='Hint.TLabel').pack(anchor='w')
-            self.stats[title]=ttk.Label(card,style='CardTitle.TLabel')
-            self.stats[title].pack(anchor='w',pady=(6,0))
-            page.columnconfigure(col,weight=1,uniform='stats')
-        ttk.Label(page,text='Quick actions').grid(row=2,column=0,columnspan=3,sticky='w',pady=(28,8))
-        for col,name in enumerate(('Add account','Withdraw / Deposit','Accounts')):
-            ttk.Button(page,text=name,style='Primary.TButton',
-                       command=lambda n=name:self.open_page(n)).grid(row=3,column=col,sticky='ew',padx=(0,12))
-        ttk.Label(page,text='Recent transactions').grid(row=4,column=0,columnspan=3,sticky='w',pady=(28,8))
-        frame,self.recent=self.make_table(page,(('Date and time',140),('Bank',120),('Type',100),('Amount',100)),height=4)
-        frame.grid(row=5,column=0,columnspan=3,sticky='nsew',padx=(0,12))
-        return page
-
-    def page_add(self):
-        page,card=self.form_page('Add account','Create a new bank account.')
-        self.new_name=self.field(card,1,'Bank name (without the word bank)')
-        self.new_accno=self.field(card,2,'Account number (10 digits)')
-        self.new_balance=self.field(card,3,'Initial balance')
-        self.button(card,20,'Add account',self.add,sticky='ew')
-        return page
-
-    def page_accounts(self):
-        page=ttk.Frame(self.body)
-        ttk.Label(page,text='Accounts',style='Title.TLabel').pack(anchor='w')
-        self.total=ttk.Label(page,foreground=GREY)
-        self.total.pack(anchor='w',pady=(2,12))
-        cols=('accno','name','balance','status')
-        self.table=ttk.Treeview(page,columns=cols,show='headings')
-        for col,title,width in zip(cols,('Account number','Bank name','Balance','Status'),(180,170,130,90)):
-            self.table.heading(col,text=title,anchor='w')
-            self.table.column(col,width=width,anchor='w')
-        self.table.tag_configure('closed',foreground=GREY)
-        self.table.pack(fill='both',expand=True)
-        self.table.bind('<<TreeviewSelect>>',self.pick)
-        ttk.Label(page,text='Click an account to fill in its number on the other pages.',
-                  foreground=GREY).pack(anchor='w',pady=(8,0))
-        return page
-
-    def make_table(self,parent,columns,height=10):
-        frame=ttk.Frame(parent)
-        ids=[str(n) for n in range(len(columns))]
-        table=ttk.Treeview(frame,columns=ids,show='headings',height=height)
-        for col,(title,width) in zip(ids,columns):
-            table.heading(col,text=title,anchor='w')
-            table.column(col,width=width,minwidth=60,anchor='w')
-        table.tag_configure('in',foreground='#22a559')
-        table.tag_configure('out',foreground='#e5534b')
-        bar=ttk.Scrollbar(frame,orient='vertical',command=table.yview)
-        table.configure(yscrollcommand=bar.set)
-        table.pack(side='left',fill='both',expand=True)
-        bar.pack(side='right',fill='y')
-        return frame,table
-
-    def page_history(self):
-        page=ttk.Frame(self.body)
-        ttk.Label(page,text='Transactions',style='Title.TLabel').pack(anchor='w')
-        row=ttk.Frame(page)
-        row.pack(fill='x',pady=(6,12))
-        ttk.Label(row,text='Show account',foreground=GREY).pack(side='left')
-        self.filter=ttk.Combobox(row,state='readonly',width=30,font=(FONT,12))
-        self.filter.pack(side='left',padx=10)
-        self.filter.bind('<<ComboboxSelected>>',lambda event:self.show_history())
-        frame,self.history=self.make_table(page,(('Date and time',150),('Account',100),('Bank',60),('Type',90),
-                                                 ('Method',75),('Amount',80),('Balance',80)))
-        frame.pack(fill='both',expand=True)
-        return page
-
-    def fill(self,table,rows,full=True):
-        table.delete(*table.get_children())
-        for time,accno,name,kind,method,amount,balance in rows:
-            tags=('in',) if amount>0 else ('out',) if amount<0 else ()
-            if full:
-                values=(time,accno,name,kind,method or '-',f'{amount:+.2f}',f'{balance:.2f}')
-            else:
-                values=(time,name,kind,f'{amount:+.2f}')
-            table.insert('','end',values=values,tags=tags)
-
-    def show_history(self):
-        choice=self.filter.get().split(' ')[0]
-        self.fill(self.history,load_transactions(None if choice in ('','All') else choice))
-
-    def page_money(self):
-        page,card=self.form_page('Withdraw / Deposit','Move money in or out of an account.')
-        self.accno=self.field(card,1,'Account number')
-        self.amount=self.field(card,2,'Amount')
-        self.method=self.choice(card,3,'Method')
-        self.other=self.field(card,4,'Other account (transfer only)')
-        row=ttk.Frame(card,style='Card.TFrame')
-        row.grid(row=20,column=0,sticky='w')
-        self.button(row,0,'Withdraw',self.withdraw)
-        ttk.Label(row,text='  ',style='Card.TLabel').grid(row=0,column=1)
-        self.button(row,0,'Deposit',self.deposit,column=2)
-        return page
-
-    def page_close(self):
-        page,card=self.form_page('Close account','The balance is moved out before closing.')
-        self.close_accno=self.field(card,1,'Account number')
-        self.close_method=self.choice(card,2,'Take money by')
-        self.close_other=self.field(card,3,'Other account (cheque or transfer)')
-        self.button(card,20,'Close account',self.close_account,sticky='ew')
-        return page
-
-    # ---------- data helpers ----------
-    def refresh(self):
-        self.table.delete(*self.table.get_children())
-        count,money=0,0
-        for key,b in self.a.items():
-            if key!=0:
-                state='Open' if b.is_active else 'Closed'
-                tags=() if b.is_active else ('closed',)
-                self.table.insert('','end',iid=key,values=(key,b.name,f'{b.balance:.2f}',state),tags=tags)
-                if b.is_active:
-                    count+=1
-                    money+=b.balance
-        self.stats['Open accounts'].configure(text=str(count))
-        self.stats['Total balance'].configure(text=f'{money:.2f}')
-        closed=sum(1 for key,b in self.a.items() if key!=0 and not b.is_active)
-        self.stats['Closed accounts'].configure(text=str(closed))
-        self.fill(self.recent,load_transactions()[:5],full=False)
-        current=self.filter.get()
-        choices=['All accounts']+[f'{key}  {b.name}' for key,b in self.a.items() if key!=0]
-        self.filter.configure(values=choices)
-        self.filter.set(current if current in choices else 'All accounts')
-        self.show_history()
-        self.total.configure(text=f'Open accounts: {count}     Total balance: {money:.2f}')
-
-    def pick(self,event):
-        selected=self.table.selection()
-        if selected:
-            for entry in (self.accno,self.close_accno):
-                entry.delete(0,'end')
-                entry.insert(0,selected[0])
-
-    def done(self,message,method=''):
-        Bank.save_all(self.a,method)
-        self.refresh()
-        self.notify('✓  '+message,'#15803d')
-
-    def error(self,message):
-        self.notify('✕  '+message,'#b91c1c')
-
-    def notify(self,message,colour):
-        # a banner drawn inside the window: no pop-up to steal the mouse or keyboard
-        self.hide_toast()
-        self.toast=tk.Label(self,text=message,bg=colour,fg=WHITE,font=(FONT,13,'bold'),padx=18,pady=10)
-        self.toast.place(relx=.5,rely=1,y=-20,anchor='s')
-        self.toast.lift()
-        self.toast_id=self.after(3500,self.hide_toast)
-        self.update_idletasks()
-
-    def hide_toast(self):
-        if self.toast_id:
-            self.after_cancel(self.toast_id)
-            self.toast_id=None
-        if self.toast:
-            self.toast.destroy()
-            self.toast=None
-
-    def get_account(self,entry):
-        account=self.a.get(entry.get().strip())
-        if account and account.is_active:
-            return account
-        self.error('Account not found.')
-
-    def get_other(self,entry,account):
-        other=self.get_account(entry)
-        if other is account:
-            self.error('You cannot use the same account')
-            return None
-        return other
-
-    def get_amount(self,entry):
-        try:
-            value=float(entry.get())
-            if 0<=value<float('inf'):
-                return round(value,2)
-        except ValueError:
-            pass
-        self.error('Please enter a valid amount.')
-
-    # ---------- menu actions ----------
-    def add(self):
-        name=self.new_name.get().strip()
-        accno=self.new_accno.get().strip()
-        if not name:
-            return self.error('Please enter the bank name.')
-        if not (accno.isdecimal() and len(accno)==10 and accno not in self.a):
-            return self.error('Please enter a new account number of 10 digits.')
-        balance=self.get_amount(self.new_balance)
-        if balance is None:
-            return
-        self.a[accno]=Bank(name,balance,accno,True)
-        for entry in (self.new_name,self.new_accno,self.new_balance):
-            entry.delete(0,'end')
-        self.lock_pages()                           # other pages open up now
-        self.done('Your account is added successfully.')
-
-    def withdraw(self):
-        self.transaction(deposit=False)
-
-    def deposit(self):
-        self.transaction(deposit=True)
-
-    def transaction(self,deposit):
-        account=self.get_account(self.accno)
-        if not account:
-            return
-        amount=self.get_amount(self.amount)
-        if amount is None:
-            return
-        choice=METHODS[self.method.get()]
-        other=None
-        if choice=='t':
-            other=self.get_other(self.other,account)
-            if not other:
-                return
-        source=other if deposit else account        # where the money leaves
-        if source and (not deposit or choice=='t') and amount>source.balance:
-            return self.error('Insufficient balance.')
-        if choice=='c':
-            self.cash.balance+=amount               # same as bank.py
-            account.balance+=amount if deposit else -amount
-        elif deposit:
-            account.deposit(other,amount,choice)
-        else:
-            account.withdraw(other,amount,choice)
-        self.amount.delete(0,'end')
-        self.done('Deposit recorded.' if deposit else 'Withdrawal recorded.',self.method.get())
-
-    def close_account(self):
-        account=self.get_account(self.close_accno)
-        if not account:
-            return
-        choice=METHODS[self.close_method.get()]
-        other=None
-        if choice!='c':
-            other=self.get_other(self.close_other,account)
-            if not other:
-                return
-        if not messagebox.askyesno('Close account',f'Close the account in {account.name}?',parent=self):
-            return
-        if choice=='c':
-            self.cash.balance+=account.balance
-            account.balance=0
-        else:
-            account.cla(other,choice)
-        account.is_active=False
-        self.done('Account closed.',self.close_method.get())
-
-if __name__=='__main__':
-    App().mainloop()
+        # ... continues through line 870 ...
+       
