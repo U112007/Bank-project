@@ -130,3 +130,33 @@ def set_setting(key,value):
     with con:
         con.execute('INSERT OR REPLACE INTO settings VALUES(?,?)',(key,value))
     con.close()
+
+# ---------- profile (recovery email) and password reset ----------
+def profile_table():
+    con=users_table()
+    con.execute('''CREATE TABLE IF NOT EXISTS profiles(
+                       username TEXT PRIMARY KEY, email TEXT NOT NULL,
+                       birth_year INTEGER, terms_at TEXT)''')
+    return con
+
+def save_profile(username,email,birth_year=None):
+    con=profile_table()
+    with con:
+        con.execute('INSERT OR REPLACE INTO profiles VALUES(?,?,?,?)',
+                    (username,email,birth_year,datetime.datetime.now().isoformat(timespec='minutes')))
+    con.close()
+
+def get_email(username):
+    con=profile_table()
+    row=con.execute('SELECT email FROM profiles WHERE username=?',(username,)).fetchone()
+    con.close()
+    return row[0] if row else None
+
+def set_password(username,password):
+    salt=os.urandom(16)
+    con=users_table()
+    with con:    # UPDATE keeps the user's row, so their bank file stays the same
+        con.execute('UPDATE users SET salt=?,password=? WHERE username=?',
+                    (salt,hash_password(password,salt),username))
+    con.close()
+    
