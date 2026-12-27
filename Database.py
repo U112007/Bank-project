@@ -142,7 +142,9 @@ def profile_table():
 def save_profile(username,email,birth_year=None):
     con=profile_table()
     with con:
-        con.execute('INSERT OR REPLACE INTO profiles VALUES(?,?,?,?)',
+        # a new email must not erase the birth year or the date the terms were accepted
+        con.execute('''INSERT INTO profiles VALUES(?,?,?,?)
+                       ON CONFLICT(username) DO UPDATE SET email=excluded.email''',
                     (username,email,birth_year,datetime.datetime.now().isoformat(timespec='minutes')))
     con.close()
 
@@ -159,4 +161,3 @@ def set_password(username,password):
         con.execute('UPDATE users SET salt=?,password=? WHERE username=?',
                     (salt,hash_password(password,salt),username))
     con.close()
-    
