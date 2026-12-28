@@ -14,13 +14,23 @@ if '--text' not in sys.argv:     # the window opens by default; --text gives the
 from getpass import getpass                      # hides the password while typing
 from Database import has_user,create_user,check_login
 import security
+from terms import TERMS
 
 def login():
     if not has_user():
         print('Create your login (first time only).')
+        for title,text in TERMS.items():
+            print(f'\n===== {title} =====\n{text}')
+        if input('\nDo you accept the Terms and the Privacy Policy? (y/n) : ').strip().lower()!='y':
+            sys.exit('You must accept them to use this app.')
         username=input('Username : ').strip()
         while not username:
             username=input('Username : ').strip()
+        age=security.age_from(input('Date of birth (DD-MM-YYYY) : ').strip())
+        while age is None:
+            age=security.age_from(input('Type a real date, like 25-03-2000 : ').strip())
+        if age<security.MIN_AGE:
+            sys.exit(f'You must be {security.MIN_AGE} or older to use this app.')
         while True:
             password=getpass('Password (6+, with upper, lower case and a symbol) : ')
             if not security.password_ok(password):
