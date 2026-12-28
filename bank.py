@@ -21,6 +21,11 @@ def login():
         username=input('Username : ').strip()
         while not username:
             username=input('Username : ').strip()
+        age=security.age_from(input('Date of birth (DD-MM-YYYY) : ').strip())
+        while age is None:
+            age=security.age_from(input('Type a real date, like 25-03-2000 : ').strip())
+        if age<security.MIN_AGE:
+            sys.exit(f'You must be {security.MIN_AGE} or older to use this app.')
         while True:
             password=getpass('Password (6+, with upper, lower case and a symbol) : ')
             if not security.password_ok(password):

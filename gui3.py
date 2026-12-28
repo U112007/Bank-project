@@ -425,13 +425,13 @@ class App(tk.Tk):
         card.configure(padding=(30,14))
         entries=[]
         for row,(text,show) in enumerate((('Username',''),('Password','•'),('Confirm password','•'),
-                                          ('Email (for password reset)',''),('Birth year (YYYY)',''))):
+                                          ('Email (for password reset)',''),('Date of birth (DD-MM-YYYY)',''))):
             ttk.Label(card,text=text,style='Card.TLabel',font=(FONT,11)).grid(row=row+2,column=0,sticky='w',padx=(0,12),pady=3)
             entry=ttk.Entry(card,width=24,font=(FONT,12),show=show)
             entry.grid(row=row+2,column=1,sticky='w',pady=3)
             entry.title=text.split(' (')[0]
             entries.append(entry)
-        self.username,self.password,self.confirm,self.email,self.year=entries
+        self.username,self.password,self.confirm,self.email,self.dob=entries
         rules=ttk.Frame(card,style='Card.TFrame')
         rules.grid(row=7,column=0,columnspan=2,sticky='w',pady=(6,0))
         self.rule_labels=[ttk.Label(rules,style='Card.TLabel',font=(FONT,11)) for _ in range(5)]
@@ -464,7 +464,7 @@ class App(tk.Tk):
         username=self.username.get().strip()
         password=self.password.get()
         email=self.email.get().strip()
-        year=self.year.get().strip()
+        dob=self.dob.get().strip()
         if not username:
             return self.fail(self.username,'it is empty. Type a name.')
         if not security.password_ok(password):
@@ -473,17 +473,17 @@ class App(tk.Tk):
             return self.fail(self.confirm,'it is not the same as the password above.')
         if not EMAIL.match(email):
             return self.fail(self.email,'it must look like name@example.com.')
-        this_year=time.localtime().tm_year
-        if not (year.isdecimal() and 1900<=int(year)<=this_year):
-            return self.fail(self.year,'type 4 digits, like 2000.')
-        if this_year-int(year)<security.MIN_AGE:
-            return self.fail(self.year,f'you must be {security.MIN_AGE} or older to use this app.')
+        age=security.age_from(dob)
+        if age is None:
+            return self.fail(self.dob,'type a real date, like 25-03-2000.')
+        if age<security.MIN_AGE:
+            return self.fail(self.dob,f'you must be {security.MIN_AGE} or older to use this app.')
         if not self.agree.get():
             return self.error('Please accept the Terms and the Privacy Policy.')
         if user_exists(username):
             return self.fail(self.username,'someone on this computer already uses it.')
         create_user(username,password)
-        save_profile(username,email,int(year))
+        save_profile(username,email,int(dob[-4:]))      # only the year is saved
         self.user=username
         self.show_main()
         self.success('Login created',(('Username',username),('Next','Add your first account')))

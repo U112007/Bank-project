@@ -1,4 +1,5 @@
-"""Password rules, login lock, recovery email and OTP sending."""
+"""Password rules, age check, login lock, recovery email and OTP sending."""
+import datetime
 import json
 import os
 import secrets
@@ -27,6 +28,19 @@ def password_rules(password):
 
 def password_ok(password):
     return all(ok for _, ok in password_rules(password))
+
+
+def age_from(text):
+    """Full years from a DD-MM-YYYY date of birth until today, or None if it is not a real past date."""
+    try:
+        born = datetime.datetime.strptime(text, '%d-%m-%Y').date()
+    except ValueError:
+        return None
+    today = datetime.date.today()
+    if born > today or born.year < 1900:
+        return None
+    # take away 1 if this year's birthday has not come yet
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
 
 
 # ---------- 3 wrong passwords, then wait 2 minutes (kept after a restart) ----------
