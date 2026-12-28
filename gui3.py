@@ -751,12 +751,12 @@ class App(tk.Tk):
 
     def fill(self,table,rows,full=True):
         table.delete(*table.get_children())
-        for time,accno,name,kind,method,amount,balance in rows:
+        for when,accno,name,kind,method,amount,balance in rows:
             tags=('in',) if amount>0 else ('out',) if amount<0 else ()
             if full:
-                values=(time,accno,name,kind,method or '-',money(amount,True),money(balance))
+                values=(when,accno,name,kind,method or '-',money(amount,True),money(balance))
             else:
-                values=(time,name,kind,money(amount,True))
+                values=(when,name,kind,money(amount,True))
             table.insert('','end',values=values,tags=tags)
 
     def show_history(self):
@@ -953,7 +953,7 @@ class App(tk.Tk):
             roll()
         ticket.after(250,draw)          # tick starts as the ticket lands
         ticket.bind('<Button-1>',lambda event:self.hide_ticket())
-        ticket.after(4500,ticket.destroy)
+        self.after(4500,lambda:ticket.winfo_exists() and ticket.destroy())
 
     def hide_ticket(self):
         if self.ticket and self.ticket.winfo_exists():
@@ -1038,6 +1038,8 @@ class App(tk.Tk):
         amount=self.get_amount(self.amount)
         if amount is None:
             return
+        if amount==0:
+            return self.fail(self.amount,'it must be more than zero.')
         choice=METHODS[self.method.get()]
         other=None
         if choice=='t':

@@ -51,7 +51,6 @@ python3 bank.py --text   # text menu
 | `gui3.py` | Window interface (tkinter) |
 | `effects.py` | Animations and the hold button |
 | `security.py` | Password rules, login lock and email codes |
-| `Bank-Project-Diagram.svg` | Flow diagram of the text menu |
 
 ## How it works
 

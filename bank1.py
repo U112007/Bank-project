@@ -47,7 +47,7 @@ class Bank:
 
                            other.balance+=self.balance
                            self.balance=0
-                           print('The amount is withdrawn recorded successfully.')
+                           print('The withdrawal is recorded successfully.')
 
 
                elif choice=='t':
@@ -57,7 +57,7 @@ class Bank:
                            self.balance=0
 
                            print(f'Balances : \n {self.name} : {self.balance}\n{other.name} : {other.balance}')
-                           print('Thank you for doing transcation.')
+                           print('Thank you for doing transaction.')
                elif choice=='e':
                    pass
 
@@ -69,7 +69,7 @@ class Bank:
         if choice=='ce':
             if amount<=self.balance:
                     self.balance-=amount
-                    print('The amount is withdrawn recorded successfully.')
+                    print('The withdrawal is recorded successfully.')
             else:
                     print('Insufficient balance.')
 
@@ -78,9 +78,9 @@ class Bank:
 
                     self.balance-=amount
                     other.balance+=amount
-                    print(f'The balance of {amount} is transfered to {other.name} successfully.')
+                    print(f'The balance of {amount} is transferred to {other.name} successfully.')
                     print(f'Balances : \n {self.name} : {self.balance}\n{other.name} : {other.balance}')
-                    print('Thank you for doing transcation.')
+                    print('Thank you for doing transaction.')
                 else:
                     print('Insufficient balance.')
         elif choice=='e':
@@ -93,7 +93,7 @@ class Bank:
           if choice=='ce':
 
             self.balance+=amount
-            print('The amount is deposited recorded successfully.')
+            print('The deposit is recorded successfully.')
 
 
           elif choice=='t':
@@ -102,9 +102,9 @@ class Bank:
                              if amount<=other.balance:
                                  self.balance+=amount
                                  other.balance-=amount
-                                 print(f'The balance of {amount} is transfered to {self.name} successfully.')
+                                 print(f'The balance of {amount} is transferred to {self.name} successfully.')
                                  print(f'Balances : \n {self.name} : {self.balance}\n{other.name} : {other.balance}')
-                                 print('Thank you for doing transcation.')
+                                 print('Thank you for doing transaction.')
                              else:
                                  print('Insufficient balance.')
           elif choice=='e':
