@@ -3,3 +3,4 @@ mail.json
 *.pyc
 .DS_Store
 bank.db
+bank_*.db
