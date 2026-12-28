@@ -49,11 +49,11 @@ login()
 c=1
 print('*********************')
 print('     Welcome to       ')
-print('     Bank manger     ')
+print('     Bank manager     ')
 print('*********************')
 
 print('Choose a option:','1. Add a account','2. Remove the closed account',sep='\n')
-print('3. Record the withdrawed amount','4. Record the deposited amount ','5. Exit',sep='\n')
+print('3. Record the withdrawn amount','4. Record the deposited amount ','5. Exit',sep='\n')
 a=Bank.load_all()
 cash=a.setdefault(0,Bank('cash',0,0,True))
 i=0 if len(a)==1 else 1      # ask to add accounts first only when none are saved
@@ -90,7 +90,7 @@ while True:
     if i>=1:
 
 
-        c=input('Enter your choice (1to 5): ')
+        c=input('Enter your choice (1 to 5): ')
         while True:
             if c.isdecimal():
                 c=int(c)
@@ -98,10 +98,10 @@ while True:
                     break
                 else :
                     print('Please enter the choice in between 1 to 5 :')
-                    c=input('Enter your choice (1to 5): ')
+                    c=input('Enter your choice (1 to 5): ')
             else:
                 print('Invalid')
-                c=input('Enter your choice (1to 5): ')
+                c=input('Enter your choice (1 to 5): ')
 
 
     else:
@@ -229,7 +229,7 @@ while True:
         break
     if c=='y':
         print('Choose a option:','1. Add a account','2. Remove the closed account',sep='\n')
-        print('3. Record the withdrawed amount','4. Record the deposited amount ','5. Exit',sep='\n')
+        print('3. Record the withdrawn amount','4. Record the deposited amount ','5. Exit',sep='\n')
 
 
 

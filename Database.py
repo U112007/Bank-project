@@ -145,7 +145,8 @@ def save_profile(username,email,birth_year=None):
         # a new email must not erase the birth year or the date the terms were accepted
         con.execute('''INSERT INTO profiles VALUES(?,?,?,?)
                        ON CONFLICT(username) DO UPDATE SET email=excluded.email''',
-                    (username,email,birth_year,datetime.datetime.now().isoformat(timespec='minutes')))
+                    (username,email,birth_year,
+                     datetime.datetime.now().isoformat(timespec='minutes') if birth_year else None))   # only sign up accepts the terms
     con.close()
 
 def get_email(username):
