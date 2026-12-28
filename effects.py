@@ -13,9 +13,10 @@ def circle_reveal(app, x, y, colour, change):
     end = math.hypot(max(x, w - x), max(y, h - y))
 
     def step(n=1):
-        r = end * (n / 18) ** 2
+        t = n / 28
+        r = end * t * t * (3 - 2 * t)      # slow start, slow finish
         cover.coords(dot, x - r, y - r, x + r, y + r)
-        if n < 18:
+        if n < 28:
             app.after(16, step, n + 1)
         else:
             change()
