@@ -3,8 +3,17 @@
 
 A bank account manager written in Python. Use it in a window or a text menu. It saves your data in SQLite.
 
+## Screenshots
+
+![Sign up](docs/signup.png)
+![Dashboard](docs/dashboard.png)
+![Transactions](docs/transactions.png)
+
 ## Features
 
+- Export the transaction history to a CSV file (window only)
+- Age check from the full date of birth (18 or older)
+- Terms and Privacy Policy in both the window and the text menu
 - Add accounts with a 10-digit account number
 - Withdraw and deposit by cash, cheque or transfer
 - Close an account and move its balance to cash or another account
@@ -41,6 +50,12 @@ python3 bank.py          # window (same as: python3 gui3.py)
 python3 bank.py --text   # text menu
 ```
 
+## Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
+
 ## Project structure
 
 | File | What it does |
@@ -50,7 +65,9 @@ python3 bank.py --text   # text menu
 | `Database.py` | Saves and loads accounts (SQLite) |
 | `gui3.py` | Window interface (tkinter) |
 | `effects.py` | Animations and the hold button |
-| `security.py` | Password rules, login lock and email codes |
+| `security.py` | Password rules, age check, login lock and email codes |
+| `terms.py` | Terms and Privacy text |
+| `tests/` | Automated tests |
 
 ## How it works
 

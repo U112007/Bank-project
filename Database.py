@@ -1,3 +1,4 @@
+import csv
 import datetime
 import hashlib
 import hmac
@@ -76,6 +77,19 @@ def load_transactions(accno=None):
         rows=con.execute(sql+' ORDER BY id DESC').fetchall()
     con.close()
     return rows
+
+def export_csv(path,accno=None):
+    """Write the history to a CSV file and return how many rows were written."""
+    rows=load_transactions(accno)
+    with open(path,'w',newline='',encoding='utf-8-sig') as file:     # utf-8-sig so Excel reads it
+        writer=csv.writer(file)
+        writer.writerow(('Date and time','Account','Bank','Type','Method','Amount','Balance'))
+        for row in rows:
+            row=list(row)
+            if row[2].startswith(('=','+','-','@')):     # stop a bank name running as a spreadsheet formula
+                row[2]="'"+row[2]
+            writer.writerow(row)
+    return len(rows)
 
 # ---------- login ----------
 def users_table():

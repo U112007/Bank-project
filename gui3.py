@@ -6,11 +6,12 @@ import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, filedialog
 from bank1 import Bank
 from Database import (has_user, create_user, check_login, get_setting, set_setting, load_transactions,
-                      user_exists, save_profile, get_email, set_password)
+                      user_exists, save_profile, get_email, set_password, export_csv)
 from effects import HoldButton, circle_reveal, elastic
+from terms import TERMS
 import security
 
 METHODS={'Cash':'c','Cheque':'ce','Transfer':'t'}
@@ -29,54 +30,6 @@ LOGO_LETTERS=(('U','#e0b052'),('t','#d98e6a'),('k','#3b82f6'))    # gold, copper
 HERE=os.path.dirname(os.path.abspath(__file__))
 EMAIL=re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 STEPS=('Create login','Add account','Go')
-TERMS_DATE='28 December 2026'
-
-TERMS={
-    'Terms and Conditions': f"""Last updated: {TERMS_DATE}
-
-1. What this is
-UTK Manager is a student learning project by Utkarsh Banaitkar. It is not a bank and is not linked to any bank. It only records what you type. No real money moves.
-
-2. Who can use it
-You confirm that you are {security.MIN_AGE} or older and that the details you give are correct.
-
-3. What not to enter
-Do not type real account numbers, or passwords you use elsewhere. Use made-up details.
-
-4. Your login
-Keep your password private. After {security.MAX_TRIES} wrong passwords, that username is locked for {security.LOCK_SECONDS//60} minutes.
-
-5. Fair use
-Only open accounts and data that are yours, or that the owner allowed you to see.
-
-6. No warranty
-The app is free under the MIT License and comes "as is". It may have mistakes or lose data. Do not rely on it for money decisions. As far as the law allows, the author is not responsible for any loss.
-
-7. Changes
-These terms may change with new versions. The date above shows the latest change.
-
-8. Questions
-Open an issue at github.com/U112007/Bank-project""",
-
-    'Privacy Policy': f"""Last updated: {TERMS_DATE}
-
-What is saved on this computer
-Your username, a salted hash of your password (not the password), your email, your birth year, when you accepted these terms, your accounts and transaction history, and a count of wrong password tries.
-
-What is not protected
-The database files are not encrypted. Anyone who can open them can read your email, birth year, account numbers and balances.
-
-What leaves this computer
-Only a password reset sends anything: your email address and a {security.OTP_SECONDS//60}-minute code go through Gmail. The sending mailbox can see that it was sent. The app has no ads or tracking.
-
-Deleting your data
-Close the app, then delete bank.db and every bank_*.db file in the app folder. This erases ALL users of the app on this computer. Emails already sent stay in Gmail until deleted there.
-
-Questions
-Open an issue at github.com/U112007/Bank-project (issues are public, so do not post personal details).""",
-}
-
-
 def money(value,sign=False):
     """Indian rupee format, for example ₹12,34,567.50"""
     whole,paise=f'{abs(value):.2f}'.split('.')
@@ -744,7 +697,8 @@ class App(tk.Tk):
         self.filter=ttk.Combobox(row,state='readonly',width=30,font=(FONT,12))
         self.filter.pack(side='left',padx=10)
         self.filter.bind('<<ComboboxSelected>>',lambda event:self.show_history())
-        frame,self.history=self.make_table(page,(('Date and time',140),('Account',100),('Bank',60),('Type',75),
+        ttk.Button(row,text='Export CSV',style='Secondary.TButton',command=self.export).pack(side='right')
+        frame,self.history=self.make_table(page,(('Date and time',140),('Account',100),('Bank',90),('Type',75),
                                                  ('Method',80),('Amount',115),('Balance',115)))
         frame.pack(fill='both',expand=True)
         return page
@@ -759,9 +713,23 @@ class App(tk.Tk):
                 values=(when,name,kind,money(amount,True))
             table.insert('','end',values=values,tags=tags)
 
-    def show_history(self):
+    def chosen_account(self):
         choice=self.filter.get().split(' ')[0]
-        self.fill(self.history,load_transactions(None if choice in ('','All') else choice))
+        return None if choice in ('','All') else choice      # None means every account
+
+    def show_history(self):
+        self.fill(self.history,load_transactions(self.chosen_account()))
+
+    def export(self):
+        path=filedialog.asksaveasfilename(parent=self,title='Export history',defaultextension='.csv',
+                                          initialfile='history.csv',filetypes=[('CSV file','*.csv')])
+        if not path:                                        # Cancel was pressed
+            return
+        try:
+            count=export_csv(path,self.chosen_account())
+        except OSError as error:
+            return self.error(f'Could not save: {error.strerror}')
+        self.success('History exported',(('Rows',str(count)),('File',os.path.basename(path)[-30:])))
 
     def page_money(self):
         page,card=self.form_page('Withdraw / Deposit','Move money in or out of an account.')
