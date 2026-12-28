@@ -102,7 +102,7 @@ This is a learning project. Do not use it for real money.
 
 ## Status
 
-Pre-release (V0.2).
+Pre-release (V1.0).
 
 ## Author
 
