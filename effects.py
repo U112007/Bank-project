@@ -95,6 +95,12 @@ class HoldButton(tk.Canvas):
         self.bind('<ButtonRelease-1>', self.release)
         self.bind('<Destroy>', self.release, add='+')
 
+    def set_width(self, width):
+        self.w = width
+        self.configure(width=width)
+        self.coords(1, 0, 0, width, self.h)
+        self.coords(self.label, width / 2, self.h / 2)
+
     def press(self, event=None):
         self.release()
         self.count = 0
