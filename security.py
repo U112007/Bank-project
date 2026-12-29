@@ -93,7 +93,7 @@ def send_otp(to, code):
     message['From'], message['To'] = config[0], to
     message.set_content(f'Your code is {code}. It works for 5 minutes.\n'
                         'If you did not ask for it, ignore this email.')
-    with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=15,
-                          context=ssl.create_default_context()) as server:
+    with smtplib.SMTP('smtp.gmail.com', 587, timeout=15) as server:
+        server.starttls(context=ssl.create_default_context())
         server.login(*config)
         server.send_message(message)
