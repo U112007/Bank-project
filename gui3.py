@@ -12,6 +12,7 @@ from Database import (has_user, create_user, check_login, get_setting, set_setti
                       user_exists, save_profile, get_email, set_password, export_csv)
 from effects import HoldButton, circle_reveal, elastic
 from terms import TERMS
+import responsive
 import security
 
 METHODS={'Cash':'c','Cheque':'ce','Transfer':'t'}
@@ -54,7 +55,7 @@ class App(tk.Tk):
         super().__init__()
         self.title('UTK Manager')
         self.geometry('960x700')
-        self.minsize(860,660)
+        self.minsize(320,600)                    # smallest size the window can be
         self.theme=get_setting('theme','dark')       # dark is the default
         if self.theme not in THEMES:
             self.theme='dark'
@@ -72,6 +73,8 @@ class App(tk.Tk):
         self.signing_up=False
         self.setup_style()
         self.screen=None
+        self.narrow=False
+        responsive.watch(self)
         self.show_splash()
 
     # ---------- look ----------
@@ -189,7 +192,7 @@ class App(tk.Tk):
         cx,cy=self.centre()
         if self.letter<len(LOGO_LETTERS):
             char,colour=LOGO_LETTERS[self.letter]
-            x=cx+(self.letter-1)*170
+            x=cx+(self.letter-1)*min(170,cx//2)
             tag=f'letter{self.letter}'
             self.canvas.delete(tag)
             self.canvas.create_text(x+3,cy-37,text=char,font=(FONT,self.size,'bold'),fill='#241c0c',tags=tag)
@@ -244,7 +247,8 @@ class App(tk.Tk):
                 canvas.create_oval(x-9,y-9,x+9,y+9,outline='#cfe8d3',tags=tag)
                 canvas.create_text(x,y,text='$',font=(FONT,12,'bold'),fill='#e7f5ea',tags=tag)
             self.money.append((tag,random.randint(4,9)))
-        left,right,top,bottom=w//2-200,w//2+200,h-80,h-66
+        half=min(200,w//2-20)
+        left,right,top,bottom=w//2-half,w//2+half,h-80,h-66
         canvas.create_rectangle(left,top,right,bottom,outline='#374151')
         self.bar=canvas.create_rectangle(left,top,left,bottom,fill='#e0b052',width=0)
         self.loading_text=canvas.create_text(w//2,h-102,text='Loading',font=(FONT,14),fill='#e5e7eb')
@@ -253,7 +257,7 @@ class App(tk.Tk):
 
     def tick(self,w,h,left,top,bottom):
         self.progress+=1.6
-        self.canvas.coords(self.bar,left,top,left+4*min(self.progress,100),bottom)
+        self.canvas.coords(self.bar,left,top,left+(w-2*left)*min(self.progress,100)/100,bottom)
         self.canvas.itemconfigure(self.loading_text,text='Loading'+'.'*(int(self.progress/8)%4))
         for tag,speed in self.money:
             self.canvas.move(tag,0,speed)
@@ -349,13 +353,17 @@ class App(tk.Tk):
         screen=self.new_screen()
         first=signup or not has_user()              # True shows the sign up form
         self.signing_up=first
-        holder=ttk.Frame(screen)
-        holder.place(relx=.5,rely=.5,anchor='center')
+        self.scroll=responsive.Scroll(screen,BG)
+        self.scroll.pack(fill='both',expand=True)
+        holder=self.holder=ttk.Frame(self.scroll.inner)
+        holder.pack(expand=True)
+        self.scroll.height_needed=lambda:holder.winfo_reqheight()+16
         self.theme_button(screen).place(relx=1,x=-16,y=16,anchor='ne')
         if first:
             self.signup_form(holder)
         else:
             self.login_form(holder)
+        responsive.change_layout(self)
         self.username.focus_set()
 
     def login_form(self,holder):
@@ -372,7 +380,8 @@ class App(tk.Tk):
         self.bind('<Return>',lambda event:self.login())
 
     def signup_form(self,holder):
-        self.steps(holder,0).pack(pady=(0,8))
+        self.steps_bar=self.steps(holder,0)
+        self.steps_bar.pack(pady=(0,8))
         card=self.card(holder,'Create your login','Fill in all the fields.')
         card.pack()
         card.configure(padding=(30,14))
@@ -550,21 +559,28 @@ class App(tk.Tk):
         self.cash=self.a.setdefault(0,Bank('cash',0,0,True))
         screen=self.new_screen()
 
-        side=ttk.Frame(screen,style='Side.TFrame',padding=14,width=220)
+        side=self.side=ttk.Frame(screen,style='Side.TFrame',padding=14,width=220)
         side.pack(side='left',fill='y')
         ttk.Label(side,text='UTK Manager',style='Brand.TLabel').pack(anchor='w',pady=(6,24),padx=6)
 
-        right=ttk.Frame(screen,padding=28)
+        right=self.right=ttk.Frame(screen,padding=28)
         right.pack(side='left',fill='both',expand=True)
         open_now=Bank.is_open_now()
-        ttk.Label(right,text='● The bank is open now' if open_now else '● The bank is closed now',
-                  foreground='#15803d' if open_now else '#b91c1c').pack(anchor='e')
-        self.body=ttk.Frame(right)
-        self.body.pack(fill='both',expand=True)
+        top=ttk.Frame(right)
+        top.pack(fill='x')
+        self.menu=ttk.Button(top,text='Menu',style='Primary.TButton',width=5,
+                             command=lambda:responsive.toggle_menu(self))
+        self.status=ttk.Label(top,text='● The bank is open now' if open_now else '● The bank is closed now',
+                  foreground='#15803d' if open_now else '#b91c1c')
+        self.status.pack(side='right')
+        self.scroll=responsive.Scroll(right,BG,
+                        lambda:self.pages[self.current].winfo_reqheight() if self.pages else 0)
+        self.pages={}
+        self.scroll.pack(fill='both',expand=True,pady=(8,0))
+        self.body=self.scroll.inner
 
         self.body.rowconfigure(0,weight=1)
         self.body.columnconfigure(0,weight=1)
-        self.pages={}
         self.buttons={}
         for name,build in (('Dashboard',self.page_dashboard),('Add account',self.page_add),('Accounts',self.page_accounts),
                            ('Transactions',self.page_history),
@@ -580,6 +596,7 @@ class App(tk.Tk):
 
         self.refresh()
         self.lock_pages()
+        responsive.change_layout(self)
         self.open_page('Dashboard' if self.has_account() else 'Add account')
         self.hide_toast()
 
@@ -596,6 +613,9 @@ class App(tk.Tk):
             self.notify(f'{name} is locked: add a bank account first.','#b45309')
             name='Add account'
         self.current=name
+        if self.narrow:
+            self.side.place_forget()                # close the menu
+        self.scroll.canvas.yview_moveto(0)
         for other,page in self.pages.items():
             self.buttons[other].configure(style='Side.TButton' if other=='Add account' or self.has_account() else 'Locked.TButton')
         self.pages[name].tkraise()
@@ -606,7 +626,7 @@ class App(tk.Tk):
             self.new_name.focus_set()
         else:
             self.focus_set()
-        self.update_idletasks()                     # draw the page right away
+        self.scroll.fit()                           # draw the page right away
         if animate:
             self.glide(self.pages[name])
 
@@ -768,7 +788,8 @@ class App(tk.Tk):
         self.close_method=self.choice(card,2,'Take money by')
         self.close_other=self.field(card,3,'Other account')
         self.lock_other(card,7,self.close_method,self.close_other,('ce','t'),'Locked: cash goes to you, not to another account.')
-        HoldButton(card,'close account',self.close_account,'#dc2626',CARD).grid(row=20,column=0,sticky='w',pady=(18,0))
+        self.hold=HoldButton(card,'close account',self.close_account,'#dc2626',CARD)
+        self.hold.grid(row=20,column=0,sticky='w',pady=(18,0))
         return page
 
     # ---------- data helpers ----------
@@ -849,7 +870,7 @@ class App(tk.Tk):
         """A ticket that bounces in, draws a tick and throws confetti. count=(from, to) rolls the last amount."""
         self.hide_toast()
         self.hide_ticket()
-        w,h=440,250+28*len(lines)
+        w,h=min(440,self.winfo_width()-16),250+28*len(lines)
         ticket=self.ticket=tk.Canvas(self,width=w,height=h,bg=CARD,highlightthickness=2,
                                      highlightbackground=THEMES[self.theme]['RING'],cursor='hand2')
         ticket.place(relx=.5,rely=1.5,anchor='center')
@@ -931,7 +952,8 @@ class App(tk.Tk):
     def notify(self,message,colour):
         # a banner drawn inside the window: no pop-up to steal the mouse or keyboard
         self.hide_toast()
-        self.toast=tk.Label(self,text=message,bg=colour,fg=WHITE,font=(FONT,13,'bold'),padx=18,pady=10)
+        self.toast=tk.Label(self,text=message,bg=colour,fg=WHITE,font=(FONT,13,'bold'),padx=18,pady=10,
+                            wraplength=max(240,self.winfo_width()-60))
         self.toast.place(relx=.5,y=8,anchor='n')     # top, so it covers no content
         self.toast.lift()
         self.toast_id=self.after(3500,self.hide_toast)
