@@ -11,6 +11,7 @@ from bank1 import Bank
 from Database import (has_user, create_user, check_login, get_setting, set_setting, load_transactions,
                       user_exists, save_profile, get_email, set_password, export_csv)
 from effects import HoldButton, circle_reveal, elastic
+from liquid import MetalTitle, Pills, AccountCards
 from terms import TERMS
 import responsive
 import security
@@ -162,9 +163,9 @@ class App(tk.Tk):
 
     def choice(self,card,row,text):
         ttk.Label(card,text=text,style='Card.TLabel').grid(row=row*2,column=0,sticky='w',pady=(8,3))
-        box=ttk.Combobox(card,values=list(METHODS),state='readonly',width=32,font=(FONT,13))
-        box.current(0)
-        box.grid(row=row*2+1,column=0,sticky='w')
+        t=THEMES[self.theme]
+        box=Pills(card,METHODS,CARD,t['LINE' if self.theme=='light' else 'FIELD'],BLUE,TEXT)     # pill that glides
+        box.grid(row=row*2+1,column=0,sticky='ew')
         return box
 
     def button(self,card,row,text,command,column=0,sticky='w'):
@@ -561,7 +562,7 @@ class App(tk.Tk):
 
         side=self.side=ttk.Frame(screen,style='Side.TFrame',padding=14,width=220)
         side.pack(side='left',fill='y')
-        ttk.Label(side,text='UTK Manager',style='Brand.TLabel').pack(anchor='w',pady=(6,24),padx=6)
+        MetalTitle(side,'UTK Manager',NAVY).pack(anchor='w',pady=(6,24),padx=6)
 
         right=self.right=ttk.Frame(screen,padding=28)
         right.pack(side='left',fill='both',expand=True)
@@ -680,6 +681,8 @@ class App(tk.Tk):
         ttk.Label(page,text='Accounts',style='Title.TLabel').pack(anchor='w')
         self.total=ttk.Label(page,foreground=GREY)
         self.total.pack(anchor='w',pady=(2,12))
+        self.cards=AccountCards(page,self,THEMES[self.theme])
+        self.cards.pack(fill='x')
         cols=('accno','name','balance','status')
         self.table=ttk.Treeview(page,columns=cols,show='headings')
         for col,title,width in zip(cols,('Account number','Bank name','Balance','Status'),(180,170,130,90)):
@@ -815,6 +818,18 @@ class App(tk.Tk):
         self.filter.set(current if current in choices else 'All accounts')
         self.show_history()
         self.total.configure(text=f'Open accounts: {count}     Total balance: {money(total)}')
+        self.show_cards()
+
+    def show_cards(self):
+        key=f'favourites_{self.user}'
+        favourites=set(filter(None,get_setting(key,'').split(',')))
+        def save(number,liked):
+            favourites.add(number) if liked else favourites.discard(number)
+            set_setting(key,','.join(sorted(favourites)))
+            self.show_cards()                     # favourites move to the front
+            self.scroll.fit()
+        accounts=[(k,b.name,b.balance) for k,b in self.a.items() if k!=0 and b.is_active]
+        self.cards.show(accounts,load_transactions(),favourites,money,save)
 
     def pick(self,event):
         selected=self.table.selection()
